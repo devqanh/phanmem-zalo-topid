@@ -1,0 +1,211 @@
+"use strict";
+
+const path = require("path");
+const fs = require("fs");
+const { Database } = require("node-sqlite3-wasm");
+
+let db = null;
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS accounts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  uid TEXT UNIQUE,
+  display_name TEXT,
+  phone TEXT,
+  avatar TEXT,
+  credentials TEXT,
+  status TEXT DEFAULT 'offline',
+  status_detail TEXT,
+  daily_quota INTEGER DEFAULT 80,
+  sent_today INTEGER DEFAULT 0,
+  quota_date TEXT,
+  cooldown_until INTEGER DEFAULT 0,
+  next_action_at INTEGER DEFAULT 0,
+  error_count INTEGER DEFAULT 0,
+  enabled INTEGER DEFAULT 1,
+  created_at INTEGER,
+  last_active_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS contacts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone TEXT UNIQUE,
+  name TEXT,
+  note TEXT,
+  source TEXT,
+  created_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS campaigns (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  status TEXT DEFAULT 'draft',
+  friend_msg TEXT DEFAULT '',
+  followup_msg TEXT DEFAULT '',
+  followup_media TEXT DEFAULT '[]',
+  direct_msg TEXT DEFAULT '',
+  direct_media TEXT DEFAULT '[]',
+  wait_days REAL DEFAULT 3,
+  accept_delay_min INTEGER DEFAULT 5,
+  min_delay INTEGER DEFAULT 30,
+  max_delay INTEGER DEFAULT 90,
+  daily_quota INTEGER DEFAULT 80,
+  work_start INTEGER DEFAULT 8,
+  work_end INTEGER DEFAULT 21,
+  recall_before_direct INTEGER DEFAULT 1,
+  max_attempts INTEGER DEFAULT 3,
+  retry_base_min INTEGER DEFAULT 10,
+  created_at INTEGER,
+  updated_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS targets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  campaign_id INTEGER NOT NULL,
+  phone TEXT NOT NULL,
+  name TEXT,
+  note TEXT,
+  account_id INTEGER,
+  uid TEXT,
+  display_name TEXT,
+  avatar TEXT,
+  state TEXT DEFAULT 'pending',
+  invited_at INTEGER,
+  accepted_at INTEGER,
+  messaged_at INTEGER,
+  direct_sent_at INTEGER,
+  attempts INTEGER DEFAULT 0,
+  next_attempt_at INTEGER DEFAULT 0,
+  last_error TEXT,
+  created_at INTEGER,
+  updated_at INTEGER,
+  UNIQUE(campaign_id, phone)
+);
+
+CREATE TABLE IF NOT EXISTS threads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id INTEGER,
+  thread_id TEXT,
+  peer_name TEXT,
+  phone TEXT,
+  avatar TEXT,
+  last_message TEXT,
+  last_at INTEGER,
+  unread INTEGER DEFAULT 0,
+  campaign_id INTEGER,
+  UNIQUE(account_id, thread_id)
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id INTEGER,
+  thread_id TEXT,
+  phone TEXT,
+  peer_name TEXT,
+  direction TEXT,
+  content TEXT,
+  attachments TEXT DEFAULT '[]',
+  msg_id TEXT,
+  campaign_id INTEGER,
+  kind TEXT,
+  created_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS alerts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  level TEXT DEFAULT 'warn',
+  title TEXT,
+  detail TEXT,
+  account_id INTEGER,
+  campaign_id INTEGER,
+  target_id INTEGER,
+  read_at INTEGER,
+  created_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  level TEXT,
+  scope TEXT,
+  message TEXT,
+  created_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_targets_campaign ON targets(campaign_id, state);
+CREATE INDEX IF NOT EXISTS idx_targets_account ON targets(account_id, state);
+CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(account_id, thread_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_threads_last ON threads(last_at);
+CREATE INDEX IF NOT EXISTS idx_alerts_created ON alerts(created_at);
+`;
+
+function init(userDataDir) {
+  const dir = path.join(userDataDir, "data");
+  fs.mkdirSync(dir, { recursive: true });
+  db = new Database(path.join(dir, "zalo-ketban.db"));
+  db.exec("PRAGMA journal_mode = WAL;");
+  db.exec(SCHEMA);
+  return db;
+}
+
+function close() {
+  if (db) {
+    db.close();
+    db = null;
+  }
+}
+
+function run(sql, params = {}) {
+  return db.run(sql, params);
+}
+
+function all(sql, params = {}) {
+  return db.all(sql, params);
+}
+
+function get(sql, params = {}) {
+  return db.get(sql, params);
+}
+
+function insert(table, data) {
+  const keys = Object.keys(data);
+  const sql =
+    "INSERT INTO " +
+    table +
+    " (" +
+    keys.join(", ") +
+    ") VALUES (" +
+    keys.map((k) => ":" + k).join(", ") +
+    ")";
+  const params = {};
+  for (const k of keys) params[":" + k] = data[k];
+  db.run(sql, params);
+  const row = db.get("SELECT last_insert_rowid() AS id");
+  return row ? Number(row.id) : null;
+}
+
+function update(table, id, data) {
+  const keys = Object.keys(data);
+  if (!keys.length) return;
+  const sql =
+    "UPDATE " +
+    table +
+    " SET " +
+    keys.map((k) => k + " = :" + k).join(", ") +
+    " WHERE id = :__id";
+  const params = { ":__id": id };
+  for (const k of keys) params[":" + k] = data[k];
+  db.run(sql, params);
+}
+
+function params(obj) {
+  const out = {};
+  for (const k of Object.keys(obj)) out[":" + k] = obj[k];
+  return out;
+}
+
+module.exports = { init, close, run, all, get, insert, update, params };

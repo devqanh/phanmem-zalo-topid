@@ -1,0 +1,47 @@
+name: Build va phat hanh ban cai
+
+# Day code len nhanh main la tu dong dong goi va phat hanh mot GitHub Release.
+# Cac may da cai phan mem se thay thong bao cap nhat trong vong vai gio,
+# hoac ngay lap tuc neu nguoi dung bam "Kiem tra cap nhat" o trang Cai dat.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Lay ma nguon
+        uses: actions/checkout@v4
+
+      - name: Cai Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Cai thu vien
+        run: npm ci
+
+      - name: Doc phien ban
+        id: ver
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Dong goi va phat hanh
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tom tat
+        shell: bash
+        run: echo "Da phat hanh ban v${{ steps.ver.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Zalo Kết Bạn</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" id="brandMark"></div>
+        <div>
+          <div class="brand-name">Zalo Kết Bạn</div>
+          <div class="brand-sub">Kết bạn &amp; chăm khách tự động</div>
+        </div>
+      </div>
+      <nav class="nav" id="nav"></nav>
+      <div class="sidebar-foot">Phiên bản 0.1.0</div>
+    </aside>
+    <div class="main-wrap">
+      <div id="updateBar"></div>
+      <main class="main" id="main"></main>
+    </div>
+  </div>
+
+  <script src="js/ui.js"></script>
+  <script src="js/pages/dashboard.js"></script>
+  <script src="js/pages/accounts.js"></script>
+  <script src="js/pages/campaigns.js"></script>
+  <script src="js/pages/queue.js"></script>
+  <script src="js/pages/messages.js"></script>
+  <script src="js/pages/alerts.js"></script>
+  <script src="js/pages/logs.js"></script>
+  <script src="js/pages/settings.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

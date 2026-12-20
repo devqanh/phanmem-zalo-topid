@@ -1,0 +1,64 @@
+{
+  "name": "zalo-ketban",
+  "version": "0.1.0",
+  "description": "Cong cu ket ban Zalo tu dong theo danh sach so dien thoai, phan bo nhieu tai khoan",
+  "main": "src/main/index.js",
+  "author": "devqanh",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/devqanh/phanmem-zalo-topid.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "build": "electron-builder --win --publish never",
+    "release": "electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9",
+    "exceljs": "^4.4.0",
+    "node-sqlite3-wasm": "^0.8.45",
+    "qrcode": "^1.5.4",
+    "zca-js": "^2.4.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "vn.ctdo.zaloketban",
+    "productName": "Zalo Ket Ban",
+    "copyright": "Copyright (c) 2026 devqanh",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "devqanh",
+        "repo": "phanmem-zalo-topid",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "zalo-ketban-${version}-setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Zalo Ket Ban",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
