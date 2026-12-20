@@ -29,12 +29,19 @@ process.on("unhandledRejection", (e) => { say("LOI: " + ((e && e.stack) || e)); 
 process.on("uncaughtException", (e) => { say("LOI: " + ((e && e.stack) || e)); app.exit(2); });
 
 // Cac kich thuoc can kiem: nho nhat ma cua so cho phep, laptop, man hinh thuong, man hinh rong.
-const SIZES = [
-  [1100, 700, "nho nhat"],
-  [1280, 800, "laptop"],
-  [1460, 940, "thuong"],
-  [1920, 1080, "man rong"],
-];
+// Dat lai duoc bang bien moi truong, vi du SIZES=820x640 de tu kiem tra
+// duong bao loi cua chinh bo kiem thu nay.
+const SIZES = process.env.SIZES
+  ? process.env.SIZES.split(",").map((s) => {
+      const [w, h] = s.split("x").map(Number);
+      return [w, h, s];
+    })
+  : [
+      [1100, 700, "nho nhat"],
+      [1280, 800, "laptop"],
+      [1460, 940, "thuong"],
+      [1920, 1080, "man rong"],
+    ];
 
 const PROBE = `(() => {
   const issues = [];
@@ -82,6 +89,10 @@ const PROBE = `(() => {
   return JSON.stringify([...new Set(issues)]);
 })()`;
 
+// Huy cua so cuoi cung lam Electron tu thoat voi ma 0 truoc khi kip dat ma
+// loi. Giu ung dung song de cac buoc don dep va app.exit() chay den noi.
+app.on("window-all-closed", () => {});
+
 app.whenReady().then(async () => {
   db.init(app.getPath("userData"));
   const bc = (ch, p) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(ch, p); };
@@ -92,7 +103,9 @@ app.whenReady().then(async () => {
   const cid = info.campaigns[0];
 
   const win = new BrowserWindow({
-    show: true, width: 1460, height: 940, minWidth: 1100, minHeight: 700,
+    // Khong dat minWidth o day: bo kiem thu can do duoc o kich thuoc tuy y,
+    // con gioi han 1100 la rang buoc cua chinh ung dung.
+    show: true, width: 1460, height: 940,
     webPreferences: {
       preload: path.join(__dirname, "..", "src", "main", "preload.js"),
       contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false,

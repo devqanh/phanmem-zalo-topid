@@ -51,6 +51,33 @@ chiến dịch cũng có nút **Chạy thử** dẫn thẳng sang đây.
 
 Tin nhắn thử được lưu vào hộp **Hội thoại**. Nên thử bằng số của chính bạn hoặc đồng nghiệp.
 
+## Sửa chiến dịch khi đang chạy
+
+Bộ lập lịch đọc lại cấu hình chiến dịch ở mỗi nhịp mười giây, nên mọi thay đổi có hiệu lực ngay
+từ lượt gửi tiếp theo, không cần dừng rồi chạy lại. Cụ thể:
+
+| Thay đổi khi đang chạy | Hiệu lực |
+|---|---|
+| Sửa lời nhắn kèm lời mời | Lượt gửi tiếp theo dùng nội dung mới |
+| Sửa tin nhắn sau khi kết bạn, đổi ảnh hoặc video | Lượt gửi tiếp theo dùng nội dung mới |
+| Thêm số điện thoại | Được chia cho các nick và gửi ngay |
+| Bật hoặc tắt một nick | Có hiệu lực ngay, số chưa gửi được chia lại |
+| Đổi số ngày chờ | Áp dụng cho cả những số đã mời từ trước |
+| Đổi giãn cách, hạn mức, khung giờ | Có hiệu lực ngay |
+| Bấm tạm dừng | Ngừng ngay trong nhịp kế tiếp |
+
+Hai điểm cần nhớ:
+
+Nội dung chỉ có hiệu lực **sau khi bấm Lưu cấu hình**. Khi có thay đổi chưa lưu, nút đổi màu và
+hiện dòng chữ "Có thay đổi chưa lưu" để khỏi quên. Riêng các công tắc chọn nick thì lưu ngay khi
+bấm, không cần bấm Lưu.
+
+Giảm **số ngày chờ** sẽ làm hàng loạt số đã mời từ trước lập tức đến hạn nhắn thẳng. Nếu không
+muốn gửi dồn, hãy giảm từ từ.
+
+Thêm số vào một chiến dịch **đã chạy xong** thì chiến dịch tự chuyển về tạm dừng và phần mềm nhắc
+bấm Chạy chiến dịch. Phần mềm không tự gửi lại, vì gửi tin cho khách là việc phải do bạn quyết định.
+
 ## Chọn nick cho từng chiến dịch
 
 Mỗi chiến dịch có một danh sách nick riêng, đặt ở thẻ **Nick chạy chiến dịch này** trong trang
@@ -166,6 +193,7 @@ Electron chung chung, hiển thị sai biểu tượng trên thanh tác vụ và
 ```bash
 npm test            # chạy cả bốn bộ bên dưới
 npm run test:assignment   # chọn nick cho chiến dịch và cách chia số
+npm run test:live   # sửa nội dung hoặc thêm số khi chiến dịch đang chạy
 npm run test:perf   # thời gian phản hồi của mọi API và mọi trang
 npm run test:engine # các tác vụ chạy nền: vòng lặp lập lịch, phân bổ, tin nhắn đến
 npm run test:concurrency  # tin nhắn đến xen vào giữa lúc đang nhập danh sách
@@ -177,7 +205,7 @@ nhiều tài khoản, chạy xong thì xoá, nên không đụng tới dữ li�
 vấn đề sẽ thoát với mã lỗi khác không.
 
 Hai ngưỡng đang dùng: API quá 150 mili giây hoặc trang vẽ quá 600 mili giây thì bị đánh dấu là
-chậm. Bộ layout kiểm ở các bề rộng 1100, 1280, 1460 và 1920 điểm ảnh, báo lỗi khi bảng rộng hơn
+chậm; đặt lại được bằng biến môi trường `SLOW_MS` và `SLOW_PAGE_MS`. Bộ layout kiểm ở các bề rộng 1100, 1280, 1460 và 1920 điểm ảnh, báo lỗi khi bảng rộng hơn
 khung chứa, phần tử lòi ra ngoài màn hình, hoặc nút chồng lên nhau.
 
 Một bài học rút ra khi dựng bộ kiểm thử này: mỗi lệnh ghi riêng lẻ vào SQLite tốn khoảng năm mili

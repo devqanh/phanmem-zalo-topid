@@ -25,6 +25,10 @@ const errors=[];
 process.on("unhandledRejection",e=>errors.push("rejection: "+((e&&e.message)||e)));
 process.on("uncaughtException",e=>errors.push("exception: "+((e&&e.message)||e)));
 
+// Huy cua so cuoi cung lam Electron tu thoat voi ma 0 truoc khi kip dat ma
+// loi. Giu ung dung song de cac buoc don dep va app.exit() chay den noi.
+app.on("window-all-closed", () => {});
+
 app.whenReady().then(async()=>{
   db.init(app.getPath("userData"));
   const bc=(ch,p)=>{for(const w of BrowserWindow.getAllWindows()) if(!w.isDestroyed()) w.webContents.send(ch,p);};

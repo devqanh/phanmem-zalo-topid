@@ -365,13 +365,12 @@
           close();
 
           if (res) {
-            U.toast(
-              `Đã thêm ${res.added} số`,
-              res.duplicated
+            const detail = res.wasDone
+              ? "Chiến dịch này đã chạy xong trước đó nên đang tạm dừng. Bấm Chạy chiến dịch để gửi cho các số mới."
+              : res.duplicated
                 ? `${res.duplicated} số đã có sẵn trong chiến dịch nên được bỏ qua.`
-                : "Danh sách đã được chia đều cho các nick.",
-              "green"
-            );
+                : "Danh sách đã được chia đều cho các nick.";
+            U.toast(`Đã thêm ${res.added} số`, detail, res.wasDone ? "amber" : "green");
             reload();
           }
         };
@@ -534,9 +533,14 @@
         return false;
       }
       const okRes = await U.call(window.api.campaigns.update(id, patch), "Không lưu được");
+      if (okRes) markClean();
       if (okRes && !silent) {
         $("#saveState").textContent = "Đã lưu lúc " + U.fmtTime(Date.now());
-        U.toast("Đã lưu cấu hình", null, "green");
+        U.toast(
+          "Đã lưu cấu hình",
+          c.status === "running" ? "Chiến dịch đang chạy sẽ dùng nội dung mới ngay từ lượt gửi tiếp theo." : null,
+          "green"
+        );
       }
       return Boolean(okRes);
     }
@@ -568,6 +572,34 @@
     }
     const noneBtn = root.querySelector("[data-acc-none]");
     if (noneBtn) noneBtn.onclick = () => saveAccounts([]);
+
+    // Noi dung chi co hieu luc sau khi bam Luu, nen phai bao cho nguoi dung
+    // biet dang con thay doi chua luu.
+    let dirty = false;
+    const saveBtn = () => $('[data-act="save"]');
+    function markDirty() {
+      if (dirty) return;
+      dirty = true;
+      const b = saveBtn();
+      b.classList.add("primary");
+      b.innerHTML = `${U.icon("alert", 17)} Lưu thay đổi`;
+      $("#saveState").textContent = "Có thay đổi chưa lưu";
+      $("#saveState").style.color = "var(--amber)";
+    }
+    function markClean() {
+      dirty = false;
+      const b = saveBtn();
+      b.innerHTML = `${U.icon("check", 17)} Lưu cấu hình`;
+      $("#saveState").style.color = "";
+    }
+    root
+      .querySelectorAll(".card textarea, .card input[type=number], .card input[type=checkbox]")
+      .forEach((el) => {
+        if (el.dataset.acc !== undefined) return; // cong tac chon nick tu luu ngay
+        el.addEventListener("input", markDirty);
+        el.addEventListener("change", markDirty);
+      });
+    window.onbeforeunload = null;
 
     $('[data-act="back"]').onclick = () => ctx.go("campaigns");
     $('[data-act="test"]').onclick = async () => {

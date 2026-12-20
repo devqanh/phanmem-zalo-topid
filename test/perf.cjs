@@ -25,7 +25,9 @@ const updater = require("../src/main/updater");
 const ipc = require("../src/main/ipc");
 const { seed } = require("./seed.cjs");
 
-const SLOW = 150;
+// Nguong canh bao, dat lai duoc bang bien moi truong de tu kiem tra duong bao loi.
+const SLOW = Number(process.env.SLOW_MS) || 150;
+const SLOW_PAGE = Number(process.env.SLOW_PAGE_MS) || 600;
 
 process.on("unhandledRejection", (e) => {
   say("LOI KHONG BAT DUOC: " + ((e && e.stack) || e));
@@ -35,6 +37,10 @@ process.on("uncaughtException", (e) => {
   say("LOI KHONG BAT DUOC: " + ((e && e.stack) || e));
   app.exit(2);
 });
+
+// Huy cua so cuoi cung lam Electron tu thoat voi ma 0 truoc khi kip dat ma
+// loi. Giu ung dung song de cac buoc don dep va app.exit() chay den noi.
+app.on("window-all-closed", () => {});
 
 app.whenReady().then(async () => {
   db.init(app.getPath("userData"));
@@ -126,9 +132,9 @@ app.whenReady().then(async () => {
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
       return Math.round(performance.now()-t);
     })()`);
-    const flag = r > 600 ? "  <<< CHAM" : "";
+    const flag = r > SLOW_PAGE ? "  <<< CHAM" : "";
     say(`  ${p.padEnd(34)} ${String(r).padStart(5)}ms${flag}`);
-    if (r > 600) slow.push({ name: "trang " + p, med: r });
+    if (r > SLOW_PAGE) slow.push({ name: "trang " + p, med: r });
   }
 
   // trang chi tiet chien dich nang nhat
@@ -138,8 +144,8 @@ app.whenReady().then(async () => {
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     return Math.round(performance.now()-t);
   })()`);
-  say(`  ${"campaigns (chi tiet)".padEnd(34)} ${String(rd).padStart(5)}ms${rd > 600 ? "  <<< CHAM" : ""}`);
-  if (rd > 600) slow.push({ name: "trang chi tiet chien dich", med: rd });
+  say(`  ${"campaigns (chi tiet)".padEnd(34)} ${String(rd).padStart(5)}ms${rd > SLOW_PAGE ? "  <<< CHAM" : ""}`);
+  if (rd > SLOW_PAGE) slow.push({ name: "trang chi tiet chien dich", med: rd });
 
   say("");
   say("=== THAO TAC NGUOI DUNG ===");

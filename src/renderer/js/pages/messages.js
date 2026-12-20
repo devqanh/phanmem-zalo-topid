@@ -19,6 +19,8 @@
     onlyUnread: false,
     media: [],
     root: null,
+    total: 0,
+    limit: 60,
   };
 
   function threadItem(t) {
@@ -54,17 +56,41 @@
     return `<div class="bubble ${m.direction === "out" ? "out" : "in"}">${body}${files}${when}</div>`;
   }
 
+  /** Chi tai mot phan danh sach, con lai lay them khi nguoi dung bam Xem them. */
   async function loadThreads() {
-    const rows = await U.call(window.api.messages.threads({ search: view.search, onlyUnread: view.onlyUnread }));
-    if (!rows) return;
-    view.threads = rows;
+    const res = await U.call(
+      window.api.messages.threads({
+        search: view.search,
+        onlyUnread: view.onlyUnread,
+        limit: view.limit,
+        offset: 0,
+      })
+    );
+    if (!res) return;
+    view.threads = res.rows;
+    view.total = res.total;
+
     const list = view.root.querySelector("#threads");
-    list.innerHTML = rows.length
-      ? rows.map(threadItem).join("")
+    const more =
+      view.threads.length < view.total
+        ? `<button class="btn block" id="moreThreads" style="margin:12px;width:calc(100% - 24px)">
+             Xem thêm ${view.total - view.threads.length} cuộc trò chuyện
+           </button>`
+        : "";
+    list.innerHTML = view.threads.length
+      ? view.threads.map(threadItem).join("") + more
       : `<div class="empty" style="padding:40px 18px">${U.icon("inbox", 40)}<h4>Chưa có hội thoại</h4><p>Khi khách nhắn lại hoặc hệ thống gửi tin, cuộc trò chuyện sẽ xuất hiện ở đây.</p></div>`;
+
     list.querySelectorAll("[data-tid]").forEach((el) => {
       el.onclick = () => openThread(Number(el.dataset.aid), el.dataset.tid);
     });
+    const moreBtn = list.querySelector("#moreThreads");
+    if (moreBtn) {
+      moreBtn.onclick = () => {
+        view.limit += 60;
+        loadThreads();
+      };
+    }
   }
 
   async function openThread(accountId, threadId) {
@@ -164,6 +190,7 @@
       view.root = root;
       view.current = null;
       view.media = [];
+      view.limit = 60;
 
       root.innerHTML = `<div class="page">
         <div class="page-head">
@@ -192,11 +219,13 @@
         clearTimeout(timer);
         timer = setTimeout(() => {
           view.search = e.target.value.trim();
+          view.limit = 60;
           loadThreads();
         }, 280);
       };
       root.querySelector("#unread").onchange = (e) => {
         view.onlyUnread = e.target.checked;
+        view.limit = 60;
         loadThreads();
       };
 

@@ -41,6 +41,10 @@ const spread = (cid) =>
 
 process.on("unhandledRejection", (e) => { say("LOI: " + ((e && e.stack) || e)); app.exit(2); });
 
+// Huy cua so cuoi cung lam Electron tu thoat voi ma 0 truoc khi kip dat ma
+// loi. Giu ung dung song de cac buoc don dep va app.exit() chay den noi.
+app.on("window-all-closed", () => {});
+
 app.whenReady().then(async () => {
   db.init(app.getPath("userData"));
   const bc = (ch, p) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(ch, p); };
@@ -154,7 +158,22 @@ app.whenReady().then(async () => {
     db.all("SELECT account_id FROM campaign_accounts WHERE campaign_id=:c", db.params({ c: c2 })).map((r) => Number(r.account_id)), [C]);
 
   say("");
-  say("=== 8. Xoa nick thi don sach lien ket ===");
+  say("=== 8. Them so vao chien dich da hoan tat ===");
+  const cDone = db.insert("campaigns", {
+    name: "Chien dich da xong", status: "done",
+    friend_msg: "a", followup_msg: "b", followup_media: "[]", direct_msg: "", direct_media: "[]",
+    wait_days: 3, accept_delay_min: 5, min_delay: 30, max_delay: 90, daily_quota: 80,
+    work_start: 8, work_end: 21, recall_before_direct: 1, max_attempts: 3, retry_base_min: 10,
+    created_at: now, updated_at: now,
+  });
+  db.run("INSERT INTO campaign_accounts (campaign_id, account_id) VALUES (:c,:a)", db.params({ c: cDone, a: A }));
+  const addRes = (await addRows(cDone, 5, "094")).data;
+  check("bao cho giao dien biet chien dich da tung hoan tat", addRes.wasDone, true);
+  check("trang thai chuyen ve tam dung chu khong tu chay",
+    db.get("SELECT status FROM campaigns WHERE id=:c", db.params({ c: cDone })).status, "paused");
+
+  say("");
+  say("=== 9. Xoa nick thi don sach lien ket ===");
   await api(`window.api.campaigns.setAccounts(${c2}, [${C}])`);
   await api(`window.api.accounts.remove(${C})`);
   check(

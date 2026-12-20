@@ -433,7 +433,18 @@ function register() {
 
     const added = countTargets() - before;
     scheduler.assignTargets(id);
-    return { added, duplicated: total - added };
+
+    // Chien dich da chay xong thi vong lap khong con ngo toi no nua, nen so
+    // vua them se nam im ma khong bao gi. Dua ve tam dung de giao dien hien
+    // nut Chay chien dich. Khong tu chay lai: gui tin la viec phai co y.
+    const campaign = db.get("SELECT status FROM campaigns WHERE id = :id", db.params({ id }));
+    let wasDone = false;
+    if (added && campaign && campaign.status === "done") {
+      db.update("campaigns", id, { status: "paused", updated_at: Date.now() });
+      wasDone = true;
+    }
+
+    return { added, duplicated: total - added, wasDone };
   });
 
   handle("campaigns:removeTarget", ({ targetId }) => {
@@ -503,21 +514,27 @@ function register() {
   });
 
   // ---------- Hoi thoai ----------
-  handle("messages:threads", ({ search, onlyUnread } = {}) => {
+  handle("messages:threads", ({ search, onlyUnread, limit = 60, offset = 0 } = {}) => {
     const where = [];
-    const p = {};
+    const filters = {};
     if (search) {
       where.push("(t.peer_name LIKE :q OR t.phone LIKE :q OR t.last_message LIKE :q)");
-      p.q = `%${search}%`;
+      filters.q = `%${search}%`;
     }
     if (onlyUnread) where.push("t.unread > 0");
-    const sql = `SELECT t.*, a.display_name AS account_name, c.name AS campaign_name
-                 FROM threads t
-                 LEFT JOIN accounts a ON a.id = t.account_id
-                 LEFT JOIN campaigns c ON c.id = t.campaign_id
-                 ${where.length ? "WHERE " + where.join(" AND ") : ""}
-                 ORDER BY t.last_at DESC LIMIT 300`;
-    return db.all(sql, db.params(p));
+    const clause = where.length ? "WHERE " + where.join(" AND ") : "";
+
+    const rows = db.all(
+      `SELECT t.*, a.display_name AS account_name, c.name AS campaign_name
+       FROM threads t
+       LEFT JOIN accounts a ON a.id = t.account_id
+       LEFT JOIN campaigns c ON c.id = t.campaign_id
+       ${clause}
+       ORDER BY t.last_at DESC LIMIT :limit OFFSET :offset`,
+      db.params({ ...filters, limit, offset })
+    );
+    const total = Number(db.get(`SELECT COUNT(*) AS c FROM threads t ${clause}`, db.params(filters)).c);
+    return { rows, total };
   });
 
   handle("messages:list", ({ accountId, threadId }) =>
