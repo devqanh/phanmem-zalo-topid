@@ -85,6 +85,18 @@ src/renderer/             giao diện (HTML + CSS + JavaScript thuần)
 Giao diện không dùng framework và không cần bước build, nên sửa file rồi mở lại ứng dụng là thấy
 thay đổi ngay.
 
+## Đóng gói
+
+```bash
+npm run build     # tạo bản cài Windows trong thư mục release/
+```
+
+Bản cài nằm ở `release/zalo-ketban-<phiên bản>-setup.exe`.
+
+Dự án dùng `electron-builder` từ phiên bản 26 trở lên. Nhánh 25.x có lỗi bỏ sót một số thư viện
+con khi đóng vào `app.asar`, khiến bản cài chạy lên là báo `Cannot find module`. Nếu sau này cần
+hạ phiên bản công cụ đóng gói, hãy kiểm tra lại số gói trong `app.asar` trước khi phát hành.
+
 ## Cập nhật phần mềm
 
 Ứng dụng đã cài trên máy tự kiểm tra bản mới lúc khởi động và sáu giờ một lần. Khi có bản mới,

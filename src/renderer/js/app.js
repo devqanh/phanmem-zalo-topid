@@ -138,6 +138,13 @@
     if (res && res.ok) renderUpdateBar(res.data);
   });
 
+  // Hien so phien ban that thay vi ghi cung trong HTML.
+  window.api.appInfo().then((res) => {
+    if (res && res.ok) {
+      document.getElementById("appVersion").textContent = "Phiên bản " + res.data.version;
+    }
+  });
+
   window.api.on("alert:new", (payload) => {
     window.UI.toast(
       payload.title,

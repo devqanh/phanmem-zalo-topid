@@ -1,6 +1,6 @@
 {
   "name": "zalo-ketban",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Cong cu ket ban Zalo tu dong theo danh sach so dien thoai, phan bo nhieu tai khoan",
   "main": "src/main/index.js",
   "author": "devqanh",
@@ -24,10 +24,13 @@
   },
   "devDependencies": {
     "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "vn.ctdo.zaloketban",
+    "directories": {
+      "output": "release"
+    },
     "productName": "Zalo Ket Ban",
     "copyright": "Copyright (c) 2026 devqanh",
     "files": [
@@ -46,7 +49,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "zalo-ketban-${version}-setup.${ext}"
