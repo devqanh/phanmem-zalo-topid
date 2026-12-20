@@ -28,6 +28,25 @@ biên dịch sang WebAssembly.
 
 Nếu khách đã là bạn từ trước, hệ thống bỏ qua bước gửi lời mời và chuyển thẳng sang bước 4.
 
+## Chạy thử trước khi chạy hàng loạt
+
+Trang **Chạy thử** cho phép thử nguyên luồng trên một số điện thoại thật rồi xem kết quả từng
+bước, kèm thời gian mỗi bước và gợi ý xử lý khi lỗi:
+
+1. Kiểm tra nick Zalo đang kết nối.
+2. Tra số điện thoại trên Zalo, hiện tên và ID tìm được.
+3. Đọc trạng thái kết bạn hiện tại (chưa quen, đang chờ đồng ý, hay đã là bạn).
+4. Gửi lời mời kết bạn thật, rồi hỏi lại Zalo để xác nhận lời mời đã đi.
+5. Gửi tin nhắn thử kèm ảnh hoặc video.
+6. Thu hồi lời mời để trả về trạng thái ban đầu.
+
+Ba bước có tác động thật (mời, nhắn, thu hồi) là các công tắc bật/tắt riêng, và luôn có một bước
+xác nhận nêu rõ việc sắp làm trước khi chạy. Tắt hết thì lần thử chỉ tra cứu và đọc trạng thái,
+không gửi gì. Ô **Lấy nội dung từ chiến dịch** nạp sẵn kịch bản của một chiến dịch có thật, nên
+bạn thử đúng nội dung sẽ gửi cho khách. Tin nhắn thử cũng được lưu vào hộp **Hội thoại**.
+
+Nên thử bằng số điện thoại của chính bạn hoặc đồng nghiệp để không làm phiền khách hàng.
+
 ## Cách chống khoá nick
 
 - **Phân bổ nhiều nick.** Số điện thoại mới được giao cho nick đang giữ ít mục tiêu nhất, nên

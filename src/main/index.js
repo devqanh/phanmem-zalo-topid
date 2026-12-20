@@ -9,6 +9,7 @@ const zalo = require("./zalo/client");
 const scheduler = require("./engine/scheduler");
 const ipc = require("./ipc");
 const updater = require("./updater");
+const testRun = require("./engine/test-run");
 
 let mainWindow = null;
 
@@ -55,6 +56,7 @@ app.whenReady().then(async () => {
   zalo.setFriendAcceptedHandler((accountId, uid) => scheduler.markAccepted(accountId, uid));
 
   updater.setBroadcast(broadcast);
+  testRun.setBroadcast(broadcast);
   updater.wire();
 
   ipc.register();

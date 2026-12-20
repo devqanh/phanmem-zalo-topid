@@ -8,6 +8,7 @@
     { key: "dashboard", label: "Tổng quan", icon: "dashboard" },
     { key: "accounts", label: "Tài khoản Zalo", icon: "users" },
     { key: "campaigns", label: "Chiến dịch", icon: "megaphone" },
+    { key: "testrun", label: "Chạy thử", icon: "zap" },
     { key: "queue", label: "Hàng đợi", icon: "listChecks" },
     { key: "messages", label: "Hội thoại", icon: "message", badge: "messages" },
     { key: "alerts", label: "Cảnh báo", icon: "bell", badge: "alerts" },

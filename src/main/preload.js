@@ -10,6 +10,7 @@ const EVENTS = [
   "campaign:progress",
   "messages:new",
   "update:status",
+  "test:progress",
 ];
 
 const invoke = (channel, payload) => ipcRenderer.invoke(channel, payload);
@@ -62,6 +63,8 @@ contextBridge.exposeInMainWorld("api", {
   importPaste: (text) => invoke("import:paste", { text }),
   pickMedia: () => invoke("dialog:pickMedia"),
   openPath: (target) => invoke("shell:openPath", { target }),
+
+  testRun: (opts) => invoke("test:run", opts),
 
   update: {
     status: () => invoke("update:status"),

@@ -8,6 +8,7 @@
     followup: "Tin sau khi kết bạn",
     direct: "Tin nhắn thẳng",
     manual: "Bạn gửi tay",
+    test: "Tin nhắn chạy thử",
     incoming: "Khách gửi",
   };
 

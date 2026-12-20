@@ -8,6 +8,7 @@ const zalo = require("./zalo/client");
 const scheduler = require("./engine/scheduler");
 const importer = require("./import");
 const updater = require("./updater");
+const testRun = require("./engine/test-run");
 const { logger } = require("./logger");
 
 const ok = (data) => ({ ok: true, data });
@@ -469,6 +470,9 @@ function register() {
     if (res.canceled) return { canceled: true, files: [] };
     return { canceled: false, files: res.filePaths };
   });
+
+  // ---------- Chay thu luong ----------
+  handle("test:run", (opts) => testRun.run(opts));
 
   // ---------- Cap nhat phan mem ----------
   handle("update:status", () => updater.getState());

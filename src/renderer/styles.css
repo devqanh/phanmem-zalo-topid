@@ -282,7 +282,16 @@ td.num { font-variant-numeric: tabular-nums; }
 .textarea { min-height: 104px; resize: vertical; line-height: 1.6; font-family: inherit; }
 .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
 
-.switch { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; }
+/* Dung label.switch de thang do uu tien cua ".field label { display: block }". */
+.switch,
+.field label.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  margin-bottom: 0;
+  font-weight: 500;
+}
 .switch input { display: none; }
 .switch .track {
   width: 46px; height: 26px; border-radius: 999px;
