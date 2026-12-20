@@ -161,10 +161,12 @@ function init(userDataDir) {
   }
 
   db = new Database(file);
-  db.exec("PRAGMA journal_mode = WAL;");
-  // WAL + NORMAL la cau hinh chuan cho ung dung desktop: van an toan khi
-  // ung dung sap, va ghi nhanh hon han so voi FULL.
-  db.exec("PRAGMA synchronous = NORMAL;");
+
+  // Khong dat journal_mode = WAL: thu vien SQLite ban WebAssembly khong co
+  // bo nho chia se nen bo qua lenh nay, CSDL van chay o che do rollback.
+  // Cung vi the khong ha synchronous xuong NORMAL: o che do rollback, NORMAL
+  // co the lam hong CSDL khi mat dien, trong khi do nhanh hon chi khoang 30%.
+  // Toc do ghi lay tu viec gom nhieu lenh vao mot giao dich, xem txSync().
   db.exec(SCHEMA);
   return db;
 }

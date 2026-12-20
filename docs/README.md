@@ -163,9 +163,14 @@ và các dấu phân cách như khoảng trắng hoặc dấu chấm.
 Danh sách số điện thoại và hàng đợi đều phân trang, mặc định 50 dòng mỗi trang và cho chọn tới
 200. Bộ lọc trạng thái cùng ô tìm kiếm chạy trên toàn bộ danh sách chứ không chỉ trang đang xem.
 
-Việc nhập danh sách và chia số cho các nick đều gộp vào một giao dịch SQLite duy nhất, nên nhập
-hai nghìn số mất khoảng một phần tư giây thay vì vài phút. Trong lúc nhập có thanh tiến độ, và
-số nào đã có trong chiến dịch sẽ được bỏ qua chứ không tạo trùng.
+Việc nhập danh sách chạy theo từng lô bốn trăm dòng, mỗi lô là một giao dịch SQLite, và chia số
+cho các nick cũng gộp vào một giao dịch. Nhờ vậy nhập hai nghìn số mất khoảng nửa giây thay vì
+vài phút. Trong lúc nhập có thanh tiến độ, và số nào đã có trong chiến dịch sẽ được bỏ qua chứ
+không tạo trùng.
+
+Lý do chia lô thay vì gộp tất cả vào một giao dịch: giữa các lô ứng dụng nhường lại vòng lặp để
+giao diện không đứng, mà giữ một giao dịch mở qua lúc đó sẽ khiến tin nhắn Zalo đến giữa chừng
+ghi lẫn vào giao dịch nhập.
 
 ## Hội thoại
 

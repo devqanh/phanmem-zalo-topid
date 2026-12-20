@@ -1,6 +1,6 @@
 {
   "name": "zalo-ketban",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Cong cu ket ban Zalo tu dong theo danh sach so dien thoai, phan bo nhieu tai khoan",
   "main": "src/main/index.js",
   "author": "devqanh",
