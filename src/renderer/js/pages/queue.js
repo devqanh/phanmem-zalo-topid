@@ -15,6 +15,7 @@
   const STATE_META = {
     pending: { tone: "", label: "Chờ gửi lời mời" },
     invited: { tone: "amber", label: "Đã mời, chờ đồng ý" },
+    reply_due: { tone: "indigo", label: "Khách nhắn trước, chờ gửi" },
     accepted: { tone: "indigo", label: "Đã kết bạn" },
     messaged: { tone: "green", label: "Đã gửi tin" },
     direct_sent: { tone: "blue", label: "Đã nhắn thẳng" },
@@ -35,6 +36,7 @@
       if (due <= now) return "Sắp nhắn thẳng";
       return "Nhắn thẳng " + U.fmtRelativeFuture(due);
     }
+    if (t.state === "reply_due") return "Sắp gửi nội dung cho khách đã nhắn";
     if (t.state === "accepted") {
       const due = (t.accepted_at || 0) + (t.accept_delay_min || 0) * 60000;
       if (due <= now) return "Sắp gửi tin nhắn";

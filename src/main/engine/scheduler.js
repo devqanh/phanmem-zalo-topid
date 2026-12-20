@@ -279,9 +279,45 @@ async function doDirect(api, target, campaign) {
   return "direct_sent";
 }
 
+/** Gui noi dung chien dich cho khach da nhan tin truoc khi dong y ket ban. */
+async function doReply(api, target, campaign) {
+  const useDirect = campaign.reply_trigger_kind === "direct";
+  const text = useDirect ? campaign.direct_msg || campaign.followup_msg : campaign.followup_msg;
+  const media = parseMedia(useDirect ? campaign.direct_media : campaign.followup_media);
+  if (!text && !media.length) throw new Error("Noi dung tin nhan cua chien dich dang de trong");
+
+  const content = await buildMessageContent(text, media);
+  const res = await api.sendMessage(content, target.uid, zalo.ThreadType.User);
+  const msgId = res && res.message ? res.message.msgId : null;
+
+  // Khong thu hoi loi moi: khach van co the bam dong y sau khi doc tin.
+  db.update("targets", target.id, {
+    state: "messaged",
+    messaged_at: Date.now(),
+    attempts: 0,
+    next_attempt_at: 0,
+    last_error: null,
+    updated_at: Date.now(),
+  });
+  zalo.recordOutgoing(target.account_id, target.uid, text, media, "reply", campaign.id, msgId);
+  return "replied";
+}
+
 /** Chon viec ke tiep cho mot nick trong mot chien dich. */
-function nextTask(campaign, accountId) {
+function nextTask(campaign, accountId, opts) {
   const now = Date.now();
+
+  // Khach da chu dong nhan tin thi tra loi truoc tien, ke ca ngoai khung gio:
+  // day la dap lai hanh dong cua khach chu khong phai chu dong nhan nguoi la.
+  const reply = db.get(
+    `SELECT * FROM targets
+     WHERE campaign_id = :cid AND account_id = :aid AND state = 'reply_due'
+       AND uid IS NOT NULL AND next_attempt_at <= :now
+     ORDER BY updated_at ASC LIMIT 1`,
+    db.params({ cid: campaign.id, aid: accountId, now })
+  );
+  if (reply) return { kind: "reply", target: reply };
+  if (opts && opts.onlyReply) return null;
   const waitMs = Math.round((campaign.wait_days || 0) * 24 * 60 * 60 * 1000);
   const acceptDelayMs = (campaign.accept_delay_min || 0) * 60 * 1000;
 
@@ -317,11 +353,11 @@ function nextTask(campaign, accountId) {
   return null;
 }
 
-async function runAccountStep(campaign, account) {
+async function runAccountStep(campaign, account, opts) {
   const api = zalo.getApi(account.id);
   if (!api) return false;
 
-  const task = nextTask(campaign, account.id);
+  const task = nextTask(campaign, account.id, opts);
   if (!task) return false;
 
   // Han muc ngay chi ap dung cho loi moi ket ban. sent_today dem theo nick
@@ -339,6 +375,7 @@ async function runAccountStep(campaign, account) {
   try {
     let result;
     if (task.kind === "invite") result = await doInvite(api, target, campaign);
+    else if (task.kind === "reply") result = await doReply(api, target, campaign);
     else if (task.kind === "followup") result = await doFollowUp(api, target, campaign);
     else result = await doDirect(api, target, campaign);
 
@@ -385,8 +422,8 @@ async function tick() {
 
     const now = Date.now();
     for (const campaign of campaigns) {
-      if (!inWorkHours(campaign)) continue;
-      assignTargets(campaign.id);
+      const inHours = inWorkHours(campaign);
+      if (inHours) assignTargets(campaign.id);
 
       // Duyet dung nhung nick dang giu viec cua chien dich nay. Cach nay bao
       // gom ca nick da bi bo khoi danh sach nhung van con loi moi dang treo,
@@ -404,12 +441,12 @@ async function tick() {
         resetQuotaIfNeeded(account);
         if ((account.cooldown_until || 0) > now) continue;
         if ((account.next_action_at || 0) > now) continue;
-        await runAccountStep(campaign, account);
+        await runAccountStep(campaign, account, { onlyReply: !inHours });
       }
 
       const remaining = db.get(
         `SELECT COUNT(*) AS c FROM targets
-         WHERE campaign_id = :cid AND state IN ('pending', 'invited', 'accepted')`,
+         WHERE campaign_id = :cid AND state IN ('pending', 'invited', 'accepted', 'reply_due')`,
         db.params({ cid: campaign.id })
       );
       if (Number(remaining ? remaining.c : 0) === 0) {
@@ -464,6 +501,42 @@ async function checkAcceptance() {
   }
 }
 
+/**
+ * Khach chua dong y ket ban nhung da nhan tin truoc. Kenh hoi thoai da mo,
+ * nen gui luon noi dung chien dich thay vi cho het so ngay cho.
+ * Goi tu listener moi khi co tin nhan den.
+ */
+function handleIncomingFromPeer(accountId, uid) {
+  const target = db.get(
+    `SELECT t.id, t.phone, t.campaign_id, c.status AS campaign_status, c.reply_trigger
+     FROM targets t
+     JOIN campaigns c ON c.id = t.campaign_id
+     WHERE t.account_id = :aid AND t.uid = :uid AND t.state = 'invited'
+     LIMIT 1`,
+    db.params({ aid: accountId, uid: String(uid) })
+  );
+  if (!target) return false;
+  if (target.campaign_status !== "running") return false;
+  if (!Number(target.reply_trigger)) return false;
+
+  db.update("targets", target.id, {
+    state: "reply_due",
+    attempts: 0,
+    next_attempt_at: 0,
+    updated_at: Date.now(),
+  });
+  logger.info(
+    "engine",
+    `${target.phone} nhan tin khi chua ket ban, se gui noi dung chien dich ngay.`
+  );
+  broadcast("campaign:progress", {
+    campaignId: target.campaign_id,
+    targetId: target.id,
+    result: "reply_due",
+  });
+  return true;
+}
+
 /** Danh dau da ket ban, goi tu listener hoac tu vong kiem tra. */
 function markAccepted(accountId, uid) {
   const target = db.get(
@@ -498,4 +571,12 @@ function stop() {
   acceptTimer = null;
 }
 
-module.exports = { start, stop, setBroadcast, assignTargets, markAccepted, tick };
+module.exports = {
+  start,
+  stop,
+  setBroadcast,
+  assignTargets,
+  markAccepted,
+  handleIncomingFromPeer,
+  tick,
+};

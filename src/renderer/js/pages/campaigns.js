@@ -14,6 +14,7 @@
   const STATE_META = {
     pending: { tone: "", label: "Chờ gửi lời mời" },
     invited: { tone: "amber", label: "Đã mời, chờ đồng ý" },
+    reply_due: { tone: "indigo", label: "Khách nhắn trước, chờ gửi" },
     accepted: { tone: "indigo", label: "Đã kết bạn" },
     messaged: { tone: "green", label: "Đã gửi tin" },
     direct_sent: { tone: "blue", label: "Đã nhắn thẳng" },
@@ -278,6 +279,25 @@
         </label>
         <div class="hint">Huỷ lời mời đang treo rồi mới gửi tin nhắn, giúp hồ sơ nick sạch hơn.</div>
       </div>
+
+      <div class="field">
+        <label class="switch">
+          <input type="checkbox" id="reply_trigger" ${c.reply_trigger ? "checked" : ""}>
+          <span class="track"></span>
+          <span>Khách nhắn tin trước khi đồng ý kết bạn thì gửi nội dung ngay</span>
+        </label>
+        <div class="hint">
+          Khách chủ động nhắn nghĩa là họ đang quan tâm và kênh hội thoại đã mở, nên không cần chờ
+          hết số ngày ở trên. Gửi ngay cả ngoài khung giờ, vì đây là đáp lại khách chứ không phải
+          chủ động nhắn người lạ.
+        </div>
+        <div class="mt-16" style="max-width:360px">
+          <select class="input" id="reply_trigger_kind">
+            <option value="followup" ${c.reply_trigger_kind !== "direct" ? "selected" : ""}>Gửi nội dung ở mục 2 (tin sau khi kết bạn)</option>
+            <option value="direct" ${c.reply_trigger_kind === "direct" ? "selected" : ""}>Gửi nội dung ở mục 3 (tin nhắn thẳng)</option>
+          </select>
+        </div>
+      </div>
     </div>`;
   }
 
@@ -523,6 +543,8 @@
         max_attempts: num("#max_attempts"),
         retry_base_min: num("#retry_base_min"),
         recall_before_direct: $("#recall_before_direct").checked ? 1 : 0,
+        reply_trigger: $("#reply_trigger").checked ? 1 : 0,
+        reply_trigger_kind: $("#reply_trigger_kind").value,
       };
     }
 

@@ -66,6 +66,7 @@ app.whenReady().then(async () => {
   zalo.setBroadcast(broadcast);
   scheduler.setBroadcast(broadcast);
   zalo.setFriendAcceptedHandler((accountId, uid) => scheduler.markAccepted(accountId, uid));
+  zalo.setIncomingHandler((accountId, uid) => scheduler.handleIncomingFromPeer(accountId, uid));
 
   updater.setBroadcast(broadcast);
   testRun.setBroadcast(broadcast);

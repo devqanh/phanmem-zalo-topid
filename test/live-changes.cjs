@@ -172,6 +172,66 @@ app.whenReady().then(async () => {
   check("bam chay lai thi so moi duoc gui", sent.invites.length > n8, true);
 
   say("");
+  say("=== 9. Khach nhan tin khi chua dong y ket ban ===");
+  const recallsBefore9 = sent.recalls.length;
+  db.update("campaigns", cid, { status: "running", wait_days: 3, reply_trigger: 1, reply_trigger_kind: "followup", followup_msg: "NOI DUNG GUI KHI KHACH NHAN TRUOC", updated_at: Date.now() });
+  addTargets(2, "0977");
+  await step(3);
+  const inv = db.get("SELECT * FROM targets WHERE campaign_id=:c AND state='invited' AND uid IS NOT NULL LIMIT 1", { ":c": cid });
+  check("co mot so dang cho dong y de thu", Boolean(inv), true);
+
+  const hit = scheduler.handleIncomingFromPeer(inv.account_id, inv.uid);
+  check("he thong nhan ra khach da nhan tin", hit, true);
+  check("so do chuyen sang cho gui ngay",
+    db.get("SELECT state FROM targets WHERE id=:i", { ":i": inv.id }).state, "reply_due");
+
+  const nMsg = sent.messages.length;
+  await step(2);
+  check("da gui noi dung chien dich cho khach", sent.messages.length > nMsg, true);
+  check("dung noi dung o muc 2", sent.messages[sent.messages.length - 1].msg, "NOI DUNG GUI KHI KHACH NHAN TRUOC");
+  check("so do chuyen sang da gui tin",
+    db.get("SELECT state FROM targets WHERE id=:i", { ":i": inv.id }).state, "messaged");
+  check("khong thu hoi loi moi, khach van co the dong y sau", sent.recalls.length, recallsBefore9);
+
+  say("");
+  say("=== 10. Tat tuy chon thi khong gui ===");
+  db.update("campaigns", cid, { reply_trigger: 0, updated_at: Date.now() });
+  addTargets(2, "0988");
+  await step(3);
+  const inv2 = db.get("SELECT * FROM targets WHERE campaign_id=:c AND state='invited' AND uid IS NOT NULL LIMIT 1", { ":c": cid });
+  check("tat tuy chon thi bo qua", scheduler.handleIncomingFromPeer(inv2.account_id, inv2.uid), false);
+  check("trang thai giu nguyen",
+    db.get("SELECT state FROM targets WHERE id=:i", { ":i": inv2.id }).state, "invited");
+
+  say("");
+  say("=== 11. Ngoai khung gio van tra loi khach da nhan tin ===");
+  const h = new Date().getHours();
+  const dead2 = (h + 3) % 24;
+  db.update("campaigns", cid, { reply_trigger: 1, work_start: dead2, work_end: (dead2 + 1) % 24, updated_at: Date.now() });
+  scheduler.handleIncomingFromPeer(inv2.account_id, inv2.uid);
+  const nMsg2 = sent.messages.length;
+  const nInv2 = sent.invites.length;
+  await step(2);
+  check("ngoai khung gio van gui cho khach da nhan tin", sent.messages.length > nMsg2, true);
+  check("nhung khong gui loi moi moi", sent.invites.length, nInv2);
+  db.update("campaigns", cid, { work_start: 0, work_end: 24, updated_at: Date.now() });
+
+  say("");
+  say("=== 12. Doc noi dung tin nhan den ===");
+  const r = (data) => zalo.readIncoming(data).text;
+  check("tin van ban thuong", r({ msgType: "webchat", content: "Cho minh hoi hoc phi" }), "Cho minh hoi hoc phi");
+  check("ten lenh noi bo khong hien ra nhu tin khach",
+    r({ msgType: "webchat", content: "sendBubbleMessage" }), "[Tin nhắn dạng webchat]");
+  check("the lien ket lay tieu de",
+    r({ msgType: "chat.link", content: { title: "Bang gia thang 12", href: "https://x" } }), "Bang gia thang 12");
+  check("anh hien nhan de hieu", r({ msgType: "chat.photo", content: { thumb: "u" } }), "[Khách gửi ảnh]");
+  check("sticker hien nhan de hieu", r({ msgType: "chat.sticker", content: { id: 1 } }), "[Khách gửi sticker]");
+  check("tin thoai hien nhan de hieu", r({ msgType: "chat.voice", content: {} }), "[Khách gửi tin thoại]");
+  check("dang la hien ro la dang gi", r({ msgType: "chat.xyz", content: {} }), "[Tin nhắn dạng chat.xyz]");
+  check("tin van ban co dau cach van giu nguyen",
+    r({ msgType: "webchat", content: "send Bubble Message" }), "send Bubble Message");
+
+  say("");
   say(failed ? `KET LUAN: HONG ${failed} muc.` : "KET LUAN: moi thay doi deu duoc nhan ngay, khong can khoi dong lai.");
   try { db.close(); } catch (_) {}
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) {}

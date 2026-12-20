@@ -239,6 +239,23 @@ Lý do chia lô thay vì gộp tất cả vào một giao dịch: giữa các l�
 giao diện không đứng, mà giữ một giao dịch mở qua lúc đó sẽ khiến tin nhắn Zalo đến giữa chừng
 ghi lẫn vào giao dịch nhập.
 
+## Khách nhắn tin trước khi đồng ý kết bạn
+
+Khách chủ động nhắn nghĩa là họ đang quan tâm và kênh hội thoại đã mở, nên chờ hết số ngày rồi
+mới gửi là quá muộn. Chiến dịch có tuỳ chọn **Khách nhắn tin trước khi đồng ý kết bạn thì gửi nội
+dung ngay**, mặc định bật. Khi khách nhắn, số đó được đẩy lên đầu hàng đợi và gửi ở lượt kế tiếp,
+kể cả ngoài khung giờ chạy, vì đây là đáp lại khách chứ không phải chủ động nhắn người lạ. Lời mời
+kết bạn không bị thu hồi, khách vẫn có thể bấm đồng ý sau khi đọc.
+
+Chọn được gửi nội dung ở mục 2 hay mục 3. Gửi xong thì số đó chuyển sang đã gửi tin nên hệ thống
+không gửi lại lần nữa.
+
+Với những khách đã nhắn từ trước khi có tính năng này, khung chat có nút **Kịch bản**: chọn chiến
+dịch, chọn nội dung, xem trước rồi gửi. Gửi tay xong cũng đánh dấu để hệ thống không gửi trùng.
+
+Danh sách hội thoại hiển thị nhãn **Bạn bè** hoặc **Chưa là bạn** cho từng khách, suy ra từ trạng
+thái của số đó trong chiến dịch nên luôn khớp thực tế.
+
 ## Hội thoại
 
 Mọi tin nhắn hệ thống gửi đi và mọi tin khách trả lời đều được lưu lại. Trang **Hội thoại** hiển

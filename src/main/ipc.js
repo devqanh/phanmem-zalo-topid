@@ -2,6 +2,7 @@
 
 const { ipcMain, dialog, BrowserWindow, shell } = require("electron");
 const path = require("path");
+const fs = require("fs");
 
 const db = require("./db");
 const zalo = require("./zalo/client");
@@ -59,6 +60,7 @@ function campaignStats(campaignId) {
     total: 0,
     pending: 0,
     invited: 0,
+    reply_due: 0,
     accepted: 0,
     messaged: 0,
     direct_sent: 0,
@@ -84,7 +86,7 @@ function register() {
         COUNT(*) AS total,
         SUM(CASE WHEN state = 'pending' THEN 1 ELSE 0 END) AS pending,
         SUM(CASE WHEN state = 'invited' THEN 1 ELSE 0 END) AS invited,
-        SUM(CASE WHEN state = 'accepted' THEN 1 ELSE 0 END) AS accepted,
+        SUM(CASE WHEN state IN ('accepted','reply_due') THEN 1 ELSE 0 END) AS accepted,
         SUM(CASE WHEN state = 'messaged' THEN 1 ELSE 0 END) AS messaged,
         SUM(CASE WHEN state = 'direct_sent' THEN 1 ELSE 0 END) AS direct_sent,
         SUM(CASE WHEN state = 'failed' THEN 1 ELSE 0 END) AS failed,
@@ -303,6 +305,8 @@ function register() {
       "work_start",
       "work_end",
       "recall_before_direct",
+      "reply_trigger",
+      "reply_trigger_kind",
       "max_attempts",
       "retry_base_min",
     ];
@@ -469,9 +473,9 @@ function register() {
   // ---------- Hang doi chung ----------
   handle("queue:list", ({ state = "active", limit = 50, offset = 0 } = {}) => {
     const groups = {
-      active: ["pending", "invited", "accepted"],
+      active: ["pending", "invited", "reply_due", "accepted"],
       waiting: ["invited"],
-      ready: ["accepted"],
+      ready: ["accepted", "reply_due"],
       done: ["messaged", "direct_sent"],
       problem: ["failed", "no_zalo"],
     };
@@ -487,7 +491,7 @@ function register() {
        LEFT JOIN campaigns c ON c.id = t.campaign_id
        WHERE t.state IN (${list})
        ORDER BY
-         CASE t.state WHEN 'accepted' THEN 0 WHEN 'invited' THEN 1 ELSE 2 END,
+         CASE t.state WHEN 'reply_due' THEN 0 WHEN 'accepted' THEN 1 WHEN 'invited' THEN 2 ELSE 3 END,
          COALESCE(t.next_attempt_at, 0) ASC,
          t.id ASC
        LIMIT :limit OFFSET :offset`,
@@ -495,9 +499,9 @@ function register() {
     );
     const counts = db.get(`
       SELECT
-        SUM(CASE WHEN state IN ('pending','invited','accepted') THEN 1 ELSE 0 END) AS active,
+        SUM(CASE WHEN state IN ('pending','invited','reply_due','accepted') THEN 1 ELSE 0 END) AS active,
         SUM(CASE WHEN state = 'invited' THEN 1 ELSE 0 END) AS waiting,
-        SUM(CASE WHEN state = 'accepted' THEN 1 ELSE 0 END) AS ready,
+        SUM(CASE WHEN state IN ('accepted','reply_due') THEN 1 ELSE 0 END) AS ready,
         SUM(CASE WHEN state IN ('messaged','direct_sent') THEN 1 ELSE 0 END) AS done,
         SUM(CASE WHEN state IN ('failed','no_zalo') THEN 1 ELSE 0 END) AS problem
       FROM targets`);
@@ -524,8 +528,17 @@ function register() {
     if (onlyUnread) where.push("t.unread > 0");
     const clause = where.length ? "WHERE " + where.join(" AND ") : "";
 
+    // Nhan ban be suy ra tu trang thai cua muc tieu, luon khop voi thuc te
+    // ma khong phai luu them cot rieng.
     const rows = db.all(
-      `SELECT t.*, a.display_name AS account_name, c.name AS campaign_name
+      `SELECT t.*, a.display_name AS account_name, c.name AS campaign_name,
+              (SELECT CASE
+                        WHEN tg.state IN ('accepted', 'messaged') THEN 1
+                        WHEN tg.state IN ('invited', 'reply_due', 'direct_sent') THEN 0
+                      END
+                 FROM targets tg
+                WHERE tg.account_id = t.account_id AND tg.uid = t.thread_id
+                LIMIT 1) AS is_friend
        FROM threads t
        LEFT JOIN accounts a ON a.id = t.account_id
        LEFT JOIN campaigns c ON c.id = t.campaign_id
@@ -551,6 +564,55 @@ function register() {
       db.params({ aid: accountId, tid: threadId })
     );
     return true;
+  });
+
+  /**
+   * Gui nguyen kich ban cua mot chien dich cho mot khach cu the, bam tay.
+   * Dung cho nhung khach da nhan tin tu truoc khi co tinh nang tu dong gui.
+   */
+  handle("messages:sendScript", async ({ accountId, threadId, campaignId, kind }) => {
+    const api = zalo.getApi(accountId);
+    if (!api) throw new Error("Nick nay chua dang nhap. Hay ket noi lai truoc khi gui.");
+
+    const c = db.get("SELECT * FROM campaigns WHERE id = :id", db.params({ id: campaignId }));
+    if (!c) throw new Error("Khong tim thay chien dich");
+
+    const useDirect = kind === "direct";
+    const text = useDirect ? c.direct_msg || c.followup_msg : c.followup_msg;
+    let declared = [];
+    try {
+      declared = JSON.parse((useDirect ? c.direct_media : c.followup_media) || "[]");
+    } catch (_) {
+      declared = [];
+    }
+    const media = declared.filter((f) => f && fs.existsSync(f));
+    const missing = declared.length - media.length;
+    if (!text && !media.length) throw new Error("Kich ban nay dang de trong, chua co gi de gui.");
+
+    const content = { msg: text || "" };
+    if (media.length) content.attachments = media;
+    const res = await api.sendMessage(content, threadId, zalo.ThreadType.User);
+    const msgId = res && res.message ? res.message.msgId : null;
+    zalo.recordOutgoing(accountId, threadId, text || "", media, "script", c.id, msgId);
+
+    // Danh dau da gui de he thong khong gui lai lan nua cho chinh khach nay.
+    const t = db.get(
+      "SELECT id, state FROM targets WHERE account_id = :a AND uid = :u LIMIT 1",
+      db.params({ a: accountId, u: String(threadId) })
+    );
+    let marked = false;
+    if (t && ["invited", "reply_due", "accepted"].includes(t.state)) {
+      db.update("targets", t.id, {
+        state: "messaged",
+        messaged_at: Date.now(),
+        attempts: 0,
+        next_attempt_at: 0,
+        last_error: null,
+        updated_at: Date.now(),
+      });
+      marked = true;
+    }
+    return { media: media.length, missing, marked };
   });
 
   handle("messages:send", async ({ accountId, threadId, text, media }) => {

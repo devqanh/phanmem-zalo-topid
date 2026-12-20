@@ -21,6 +21,55 @@ function setFriendAcceptedHandler(fn) {
   onFriendAccepted = fn;
 }
 
+let onIncomingFromPeer = () => {};
+
+function setIncomingHandler(fn) {
+  onIncomingFromPeer = fn;
+}
+
+/**
+ * Lay noi dung doc duoc tu mot tin nhan den.
+ *
+ * Zalo gui nhieu dang khac nhau: chuoi thuan cho tin van ban, object cho the
+ * lien ket, va mot so tin he thong co content la ten lenh noi bo nhu
+ * "sendBubbleMessage". Khong loc ra thi ten lenh do hien thang len man hinh
+ * nhu mot tin nhan cua khach.
+ */
+const MSG_LABELS = {
+  "chat.photo": "[Khách gửi ảnh]",
+  "chat.gif": "[Khách gửi ảnh động]",
+  "chat.sticker": "[Khách gửi sticker]",
+  "chat.voice": "[Khách gửi tin thoại]",
+  "chat.video.msg": "[Khách gửi video]",
+  "share.file": "[Khách gửi tệp]",
+  "chat.location": "[Khách gửi vị trí]",
+  "chat.link": "[Khách gửi liên kết]",
+};
+
+function readIncoming(data) {
+  const type = String(data.msgType || "");
+  const c = data.content;
+
+  // Ten lenh noi bo cua Zalo luon co dang sendXxx, khong phai chu khach go.
+  const isActionName = (v) => typeof v === "string" && /^[a-z]+[A-Z][A-Za-z]*$/.test(v.trim());
+
+  if (typeof c === "string" && c.trim() && !isActionName(c)) {
+    return { text: c, isText: true };
+  }
+  if (c && typeof c === "object") {
+    for (const key of ["title", "description", "text", "caption"]) {
+      const v = c[key];
+      if (typeof v === "string" && v.trim() && !isActionName(v)) return { text: v, isText: true };
+    }
+  }
+  return {
+    text: MSG_LABELS[type] || `[Tin nhắn dạng ${type || "không rõ"}]`,
+    isText: false,
+    raw: c,
+    type,
+  };
+}
+
 async function imageMetadataGetter(filePath) {
   try {
     const stat = fs.statSync(filePath);
@@ -95,13 +144,16 @@ function attachListener(accountId, api) {
       if (message.isSelf) return;
       if (message.type !== ThreadType.User) return;
       const data = message.data || {};
-      const content =
-        typeof data.content === "string"
-          ? data.content
-          : data.content && data.content.title
-            ? data.content.title
-            : "[Tep dinh kem]";
-      saveIncomingMessage(accountId, message.threadId, data.dName || "", content, data.msgId);
+      const parsed = readIncoming(data);
+      if (!parsed.isText) {
+        // Ghi lai dang chua doc duoc de con bo sung nhan dien ve sau.
+        logger.info(
+          "listener",
+          `Tin nhan khong phai van ban, msgType=${parsed.type}, content=${JSON.stringify(parsed.raw).slice(0, 180)}`
+        );
+      }
+      saveIncomingMessage(accountId, message.threadId, data.dName || "", parsed.text, data.msgId);
+      onIncomingFromPeer(accountId, String(message.threadId));
     } catch (err) {
       logger.error("listener", `Loi xu ly tin nhan den: ${err.message}`);
     }
@@ -387,6 +439,8 @@ module.exports = {
   ThreadType,
   setBroadcast,
   setFriendAcceptedHandler,
+  setIncomingHandler,
+  readIncoming,
   loginWithQR,
   restore,
   restoreAll,

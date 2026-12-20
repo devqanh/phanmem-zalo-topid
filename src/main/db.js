@@ -53,6 +53,8 @@ CREATE TABLE IF NOT EXISTS campaigns (
   work_start INTEGER DEFAULT 8,
   work_end INTEGER DEFAULT 21,
   recall_before_direct INTEGER DEFAULT 1,
+  reply_trigger INTEGER DEFAULT 1,
+  reply_trigger_kind TEXT DEFAULT 'followup',
   max_attempts INTEGER DEFAULT 3,
   retry_base_min INTEGER DEFAULT 10,
   created_at INTEGER,
@@ -184,7 +186,16 @@ function init(userDataDir) {
  * Chi chay mot lan, danh dau bang mot khoa trong bang settings, de nguoi dung
  * bo chon het nick cua mot chien dich thi lan sau khong bi them lai.
  */
+/** Them mot cot neu bang chua co. CREATE TABLE IF NOT EXISTS khong lam viec nay. */
+function ensureColumn(table, column, ddl) {
+  const cols = db.all(`PRAGMA table_info(${table})`).map((c) => c.name);
+  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+}
+
 function migrate() {
+  ensureColumn("campaigns", "reply_trigger", "reply_trigger INTEGER DEFAULT 1");
+  ensureColumn("campaigns", "reply_trigger_kind", "reply_trigger_kind TEXT DEFAULT 'followup'");
+
   const done = db.get("SELECT value FROM settings WHERE key = 'campaign_accounts_backfilled'");
   if (done) return;
 

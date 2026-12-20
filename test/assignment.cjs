@@ -31,6 +31,15 @@ const check = (label, got, want) => {
   say(`  ${ok ? "DAT   " : "HONG  "} ${label.padEnd(58)} ${ok ? "" : "duoc " + JSON.stringify(got) + ", can " + JSON.stringify(want)}`);
 };
 
+/** Zalo gia, chi dung cho phan thu nut gui kich ban. */
+const sentScripts = [];
+zalo.getApi = () => ({
+  sendMessage: async (content, threadId) => {
+    sentScripts.push({ msg: content.msg, media: content.attachments || [], threadId });
+    return { message: { msgId: sentScripts.length }, attachment: [] };
+  },
+});
+
 const spread = (cid) =>
   db
     .all(
@@ -173,7 +182,41 @@ app.whenReady().then(async () => {
     db.get("SELECT status FROM campaigns WHERE id=:c", db.params({ c: cDone })).status, "paused");
 
   say("");
-  say("=== 9. Xoa nick thi don sach lien ket ===");
+  say("=== 9. Nut gui kich ban tay cho mot khach ===");
+  const cScript = db.insert("campaigns", {
+    name: "Chien dich gui tay", status: "running",
+    friend_msg: "moi", followup_msg: "NOI DUNG KICH BAN", followup_media: "[]",
+    direct_msg: "NOI DUNG NHAN THANG", direct_media: "[]",
+    wait_days: 3, accept_delay_min: 0, min_delay: 30, max_delay: 90, daily_quota: 80,
+    work_start: 0, work_end: 24, recall_before_direct: 1, max_attempts: 3, retry_base_min: 10,
+    reply_trigger: 1, reply_trigger_kind: "followup",
+    created_at: now, updated_at: now,
+  });
+  const tScript = db.insert("targets", {
+    campaign_id: cScript, phone: "0909999999", name: "Khach cu", account_id: A,
+    uid: "uid-cu", state: "invited", invited_at: now - 86400000,
+    attempts: 0, next_attempt_at: 0, created_at: now, updated_at: now,
+  });
+  db.run(
+    `INSERT INTO threads (account_id, thread_id, peer_name, phone, last_message, last_at, unread, campaign_id)
+     VALUES (:a, 'uid-cu', 'Khach cu', '0909999999', 'khach nhan truoc', :t, 1, :c)`,
+    db.params({ a: A, t: now, c: cScript })
+  );
+
+  const r9 = (await api(`window.api.messages.sendScript(${A}, "uid-cu", ${cScript}, "followup")`)).data;
+  check("gui dung noi dung kich ban", sentScripts[sentScripts.length - 1].msg, "NOI DUNG KICH BAN");
+  check("co danh dau de he thong khong gui lai", r9.marked, true);
+  check("muc tieu chuyen sang da gui tin",
+    db.get("SELECT state FROM targets WHERE id=:i", db.params({ i: tScript })).state, "messaged");
+  check("tin duoc luu vao hop hoi thoai",
+    Number(db.get("SELECT COUNT(*) AS c FROM messages WHERE thread_id='uid-cu' AND kind='script'").c), 1);
+
+  const r9b = (await api(`window.api.messages.sendScript(${A}, "uid-cu", ${cScript}, "direct")`)).data;
+  check("gui lan hai dung noi dung nhan thang", sentScripts[sentScripts.length - 1].msg, "NOI DUNG NHAN THANG");
+  check("lan hai khong danh dau lai vi da la da gui tin", r9b.marked, false);
+
+  say("");
+  say("=== 10. Xoa nick thi don sach lien ket ===");
   await api(`window.api.campaigns.setAccounts(${c2}, [${C}])`);
   await api(`window.api.accounts.remove(${C})`);
   check(

@@ -8,6 +8,8 @@
     followup: "Tin sau khi kết bạn",
     direct: "Tin nhắn thẳng",
     manual: "Bạn gửi tay",
+    reply: "Gửi khi khách nhắn trước",
+    script: "Bạn gửi kịch bản",
     test: "Tin nhắn chạy thử",
     incoming: "Khách gửi",
   };
@@ -23,9 +25,18 @@
     limit: 60,
   };
 
+  /** Nhan cho biet khach da la ban be hay chua, de biet duong nhan tin. */
+  function friendPill(isFriend, small) {
+    const cls = small ? "pill sm" : "pill";
+    if (isFriend === 1) return `<span class="${cls} green"><span class="dot"></span>Bạn bè</span>`;
+    if (isFriend === 0) return `<span class="${cls} amber"><span class="dot"></span>Chưa là bạn</span>`;
+    return `<span class="${cls}"><span class="dot"></span>Chưa rõ</span>`;
+  }
+
   function threadItem(t) {
     const active = view.current && view.current.account_id === t.account_id && view.current.thread_id === t.thread_id;
     const name = t.peer_name || t.phone || "Khách Zalo";
+    const isFriend = t.is_friend === null || t.is_friend === undefined ? null : Number(t.is_friend);
     return `<div class="thread-item ${active ? "active" : ""}" data-aid="${t.account_id}" data-tid="${U.esc(t.thread_id)}">
       ${U.avatar(t.avatar, name, true)}
       <div class="thread-main">
@@ -34,7 +45,10 @@
           <span class="thread-time">${U.fmtRelative(t.last_at)}</span>
         </div>
         <div class="thread-preview">${U.esc(t.last_message || "")}</div>
-        <div class="thread-preview muted">${U.esc(t.account_name || "")}${t.campaign_name ? " · " + U.esc(t.campaign_name) : ""}</div>
+        <div class="row" style="gap:7px;margin-top:5px">
+          ${friendPill(isFriend, true)}
+          <span class="thread-preview muted" style="flex:1">${U.esc(t.account_name || "")}</span>
+        </div>
       </div>
       ${t.unread > 0 ? `<div class="thread-unread">${t.unread}</div>` : ""}
     </div>`;
@@ -121,6 +135,7 @@
           <div class="account-name">${U.esc(name)}</div>
           <div class="account-sub">${t.phone ? U.esc(t.phone) + " · " : ""}gửi bằng nick ${U.esc(t.account_name || "—")}</div>
         </div>
+        ${friendPill(t.is_friend === null || t.is_friend === undefined ? null : Number(t.is_friend))}
         ${t.campaign_name ? `<span class="pill sm indigo"><span class="dot"></span>${U.esc(t.campaign_name)}</span>` : ""}
       </div>
       <div class="chat-body" id="chatBody">
@@ -129,6 +144,7 @@
       <div id="mediaBar"></div>
       <div class="chat-compose">
         <textarea class="textarea" id="reply" placeholder="Nhập tin nhắn gửi cho khách… (Ctrl + Enter để gửi)"></textarea>
+        <button class="btn" id="script" title="Gửi nguyên kịch bản của chiến dịch">${U.icon("megaphone", 17)} Kịch bản</button>
         <button class="btn" id="attach" title="Đính kèm ảnh hoặc video">${U.icon("image", 17)}</button>
         <button class="btn primary" id="send">${U.icon("send", 17)} Gửi</button>
       </div>`;
@@ -149,6 +165,8 @@
       });
     };
     renderMediaBar();
+
+    pane.querySelector("#script").onclick = () => openScriptModal(t);
 
     pane.querySelector("#attach").onclick = async () => {
       const res = await U.call(window.api.pickMedia(), "Không chọn được tệp");
@@ -183,6 +201,94 @@
       }
     };
     input.focus();
+  }
+
+  /** Hop thoai chon kich ban de gui nhanh cho mot khach. */
+  async function openScriptModal(thread) {
+    const campaigns = await U.call(window.api.campaigns.list());
+    if (!campaigns || !campaigns.length) {
+      return U.toast("Chưa có chiến dịch nào", "Hãy tạo chiến dịch và nhập nội dung trước.", "amber");
+    }
+    const preferred = thread.campaign_id || campaigns[0].id;
+    const name = thread.peer_name || thread.phone || "khách này";
+
+    U.modal({
+      title: "Gửi theo kịch bản",
+      subtitle: `Gửi nguyên nội dung và tệp đính kèm của chiến dịch cho ${name}.`,
+      wide: true,
+      body: `<div class="field-row">
+          <div class="field">
+            <label>Chiến dịch</label>
+            <select class="input" id="scCamp">
+              ${campaigns.map((c) => `<option value="${c.id}" ${c.id === preferred ? "selected" : ""}>${U.esc(c.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label>Nội dung gửi</label>
+            <select class="input" id="scKind">
+              <option value="followup">Tin sau khi kết bạn (mục 2)</option>
+              <option value="direct">Tin nhắn thẳng (mục 3)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>Xem trước</label><div id="scPreview"></div></div>`,
+      footer: `<button class="btn" data-x="no">Huỷ</button><button class="btn primary" data-x="yes">${U.icon("send", 17)} Gửi ngay</button>`,
+      onMount: ({ root, close }) => {
+        const prev = root.querySelector("#scPreview");
+        let current = null;
+
+        async function refresh() {
+          const id = Number(root.querySelector("#scCamp").value);
+          const kind = root.querySelector("#scKind").value;
+          current = await U.call(window.api.campaigns.get(id));
+          if (!current) return;
+          const useDirect = kind === "direct";
+          const text = useDirect ? current.direct_msg || current.followup_msg : current.followup_msg;
+          let media = [];
+          try {
+            media = JSON.parse((useDirect ? current.direct_media : current.followup_media) || "[]");
+          } catch (_) {
+            media = [];
+          }
+          const files = media.length
+            ? `<div class="script-files">${media.map((f) => `<span>📎 ${U.esc(U.fileName(f))}</span>`).join("")}</div>`
+            : "";
+          prev.innerHTML = text || media.length
+            ? `<div class="script-box">${U.esc((text || "").trim()) || '<i class="muted">Không có chữ, chỉ gửi tệp</i>'}${files}</div>`
+            : `<div class="notice amber">${U.icon("alert", 19)}<div>Kịch bản này đang để trống.</div></div>`;
+        }
+
+        root.querySelector("#scCamp").onchange = refresh;
+        root.querySelector("#scKind").onchange = refresh;
+        root.querySelector('[data-x="no"]').onclick = close;
+        root.querySelector('[data-x="yes"]').onclick = async () => {
+          const btn = root.querySelector('[data-x="yes"]');
+          btn.disabled = true;
+          btn.innerHTML = '<span class="spinner"></span> Đang gửi';
+          const res = await U.call(
+            window.api.messages.sendScript(
+              thread.account_id,
+              thread.thread_id,
+              Number(root.querySelector("#scCamp").value),
+              root.querySelector("#scKind").value
+            ),
+            "Không gửi được kịch bản"
+          );
+          btn.disabled = false;
+          btn.innerHTML = `${U.icon("send", 17)} Gửi ngay`;
+          if (!res) return;
+          close();
+          const extra = [];
+          if (res.media) extra.push(`${res.media} tệp đính kèm`);
+          if (res.missing) extra.push(`${res.missing} tệp không còn trên máy nên bị bỏ qua`);
+          if (res.marked) extra.push("đã đánh dấu để hệ thống không gửi lại");
+          U.toast("Đã gửi kịch bản", extra.join(" · ") || null, res.missing ? "amber" : "green");
+          await renderChat();
+          await loadThreads();
+        };
+        refresh();
+      },
+    });
   }
 
   window.Pages.messages = {

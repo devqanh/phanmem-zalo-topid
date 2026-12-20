@@ -51,6 +51,8 @@ contextBridge.exposeInMainWorld("api", {
     markRead: (accountId, threadId) => invoke("messages:markRead", { accountId, threadId }),
     send: (accountId, threadId, text, media) =>
       invoke("messages:send", { accountId, threadId, text, media }),
+    sendScript: (accountId, threadId, campaignId, kind) =>
+      invoke("messages:sendScript", { accountId, threadId, campaignId, kind }),
   },
 
   alerts: {
