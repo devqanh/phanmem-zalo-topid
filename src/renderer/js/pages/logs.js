@@ -27,11 +27,11 @@
         if (!logs) return;
         root.querySelector("#body").innerHTML = logs.length
           ? `<div class="table-wrap"><table>
-              <thead><tr><th style="width:150px">Thời điểm</th><th style="width:100px">Mức</th><th style="width:110px">Nguồn</th><th>Nội dung</th></tr></thead>
+              <thead><tr><th style="width:150px">Thời điểm</th><th style="width:100px">Mức</th><th style="width:110px" class="col-opt">Nguồn</th><th>Nội dung</th></tr></thead>
               <tbody>${logs.map((l) => `<tr>
                 <td class="small muted nowrap">${U.fmtDateTime(l.created_at)}</td>
                 <td><span class="pill ${TONE[l.level] || ""} sm"><span class="dot"></span>${U.esc(l.level)}</span></td>
-                <td class="small muted">${U.esc(l.scope)}</td>
+                <td class="small muted col-opt">${U.esc(l.scope)}</td>
                 <td class="small">${U.esc(l.message)}</td>
               </tr>`).join("")}</tbody></table></div>`
           : `<div class="card">${U.empty("scroll", "Chưa có nhật ký", "Nhật ký sẽ được ghi khi chiến dịch bắt đầu chạy.")}</div>`;

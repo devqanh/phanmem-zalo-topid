@@ -49,12 +49,12 @@
     return `<tr>
       <td class="num mono">${U.esc(t.phone)}</td>
       <td class="ellipsis" title="${U.esc(t.name || t.display_name || "")}">${U.esc(t.name || t.display_name || "—")}</td>
-      <td class="ellipsis" title="${U.esc(t.campaign_name || "")}">${U.esc(t.campaign_name || "—")}</td>
+      <td class="ellipsis col-opt" title="${U.esc(t.campaign_name || "")}">${U.esc(t.campaign_name || "—")}</td>
       <td>${t.account_name ? U.esc(t.account_name) : '<span class="muted">Chưa phân bổ</span>'}
         ${cooling ? '<br><span class="pill amber sm"><span class="dot"></span>Nick đang nghỉ</span>' : ""}</td>
       <td><span class="pill ${meta.tone} sm"><span class="dot"></span>${meta.label}</span></td>
       <td class="small">${U.esc(nextAction(t))}</td>
-      <td class="small muted ellipsis" title="${U.esc(t.last_error || "")}">${U.esc(t.last_error || "")}</td>
+      <td class="small muted ellipsis col-wide" title="${U.esc(t.last_error || "")}">${U.esc(t.last_error || "")}</td>
     </tr>`;
   }
 
@@ -111,7 +111,7 @@
         $("#count").textContent = `${total} dòng`;
         $("#body").innerHTML = res.rows.length
           ? `<div class="table-wrap"><table>
-              <thead><tr><th>Số điện thoại</th><th>Tên</th><th>Chiến dịch</th><th>Nick phụ trách</th><th>Trạng thái</th><th>Việc tiếp theo</th><th>Lỗi</th></tr></thead>
+              <thead><tr><th>Số điện thoại</th><th>Tên</th><th class="col-opt">Chiến dịch</th><th>Nick phụ trách</th><th>Trạng thái</th><th>Việc tiếp theo</th><th class="col-wide">Lỗi</th></tr></thead>
               <tbody>${res.rows.map(row).join("")}</tbody></table></div>
              ${U.pager({ page, pageSize, total })}`
           : `<div class="card">${U.empty("listChecks", "Hàng đợi trống", "Chưa có số điện thoại nào ở trạng thái này.")}</div>`;

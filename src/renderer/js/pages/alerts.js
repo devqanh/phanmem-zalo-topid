@@ -30,14 +30,14 @@
         </div>
         ${alerts.length
           ? `<div class="table-wrap"><table>
-              <thead><tr><th>Mức</th><th>Nội dung</th><th>Liên quan</th><th>Thời điểm</th></tr></thead>
+              <thead><tr><th>Mức</th><th>Nội dung</th><th class="col-opt">Liên quan</th><th>Thời điểm</th></tr></thead>
               <tbody>${alerts.map((a) => {
                 const lv = LEVEL[a.level] || LEVEL.info;
                 return `<tr${a.read_at ? "" : ' style="background:#fcfdff"'}>
                   <td><span class="pill ${lv.tone} sm"><span class="dot"></span>${lv.label}</span></td>
                   <td><div style="font-weight:600;color:var(--ink-2)">${U.esc(a.title)}</div>
                       <div class="small muted">${U.esc(a.detail || "")}</div></td>
-                  <td class="small muted">${U.esc([a.account_name, a.campaign_name].filter(Boolean).join(" · ") || "—")}</td>
+                  <td class="small muted col-opt">${U.esc([a.account_name, a.campaign_name].filter(Boolean).join(" · ") || "—")}</td>
                   <td class="small muted nowrap">${U.fmtDateTime(a.created_at)}</td>
                 </tr>`;
               }).join("")}</tbody></table></div>`

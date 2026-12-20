@@ -123,6 +123,28 @@ Lưu ý quan trọng: **phải tăng số phiên bản trong `package.json`**, v
 
 Muốn đóng gói thủ công trên máy mình, chạy `npm run build`; bản cài nằm trong thư mục `dist/`.
 
+## Kiểm thử
+
+```bash
+npm test            # chạy cả bốn bộ bên dưới
+npm run test:perf   # thời gian phản hồi của mọi API và mọi trang
+npm run test:engine # các tác vụ chạy nền: vòng lặp lập lịch, phân bổ, tin nhắn đến
+npm run test:concurrency  # tin nhắn đến xen vào giữa lúc đang nhập danh sách
+npm run test:layout # quét tràn layout trên mọi trang ở bốn bề rộng cửa sổ
+```
+
+Mỗi bộ tự dựng một cơ sở dữ liệu tạm với hơn mười nghìn số điện thoại, năm nghìn tin nhắn và
+nhiều tài khoản, chạy xong thì xoá, nên không đụng tới dữ liệu thật của bạn. Bộ nào phát hiện
+vấn đề sẽ thoát với mã lỗi khác không.
+
+Hai ngưỡng đang dùng: API quá 150 mili giây hoặc trang vẽ quá 600 mili giây thì bị đánh dấu là
+chậm. Bộ layout kiểm ở các bề rộng 1100, 1280, 1460 và 1920 điểm ảnh, báo lỗi khi bảng rộng hơn
+khung chứa, phần tử lòi ra ngoài màn hình, hoặc nút chồng lên nhau.
+
+Một bài học rút ra khi dựng bộ kiểm thử này: mỗi lệnh ghi riêng lẻ vào SQLite tốn khoảng năm mili
+giây vì phải đồng bộ đĩa. Mọi vòng lặp có ghi dữ liệu đều phải bọc trong `db.txSync`, nếu không
+vài nghìn dòng sẽ làm ứng dụng đứng hàng phút.
+
 ## Dữ liệu lưu ở đâu
 
 Toàn bộ dữ liệu nằm trong một tệp SQLite tại thư mục dữ liệu ứng dụng, xem đường dẫn chính xác ở

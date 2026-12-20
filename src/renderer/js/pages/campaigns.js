@@ -235,8 +235,8 @@
       <td class="ellipsis" title="${U.esc(t.name || t.display_name || "")}">${U.esc(t.name || t.display_name || "—")}</td>
       <td class="nowrap">${U.esc(t.account_name || "Chưa phân bổ")}</td>
       <td><span class="pill ${meta.tone} sm"><span class="dot"></span>${meta.label}</span></td>
-      <td class="small muted nowrap">${t.invited_at ? U.fmtDateTime(t.invited_at) : "—"}</td>
-      <td class="small muted ellipsis" title="${U.esc(t.last_error || "")}">${U.esc(t.last_error || "")}</td>
+      <td class="small muted nowrap col-opt">${t.invited_at ? U.fmtDateTime(t.invited_at) : "—"}</td>
+      <td class="small muted ellipsis col-wide" title="${U.esc(t.last_error || "")}">${U.esc(t.last_error || "")}</td>
       <td><div class="table-actions">
         ${["failed", "no_zalo"].includes(t.state) ? `<button class="btn sm" data-retry="${t.id}">${U.icon("refresh", 15)}</button>` : ""}
         <button class="btn sm danger" data-del="${t.id}">${U.icon("trash", 15)}</button>
@@ -417,7 +417,7 @@
       $("#tCount").textContent = `${res.total} số`;
       $("#targets").innerHTML = res.rows.length
         ? `<div class="table-wrap"><table>
-            <thead><tr><th>Số điện thoại</th><th>Tên</th><th>Nick phụ trách</th><th>Trạng thái</th><th>Gửi lời mời</th><th>Lỗi</th><th></th></tr></thead>
+            <thead><tr><th>Số điện thoại</th><th>Tên</th><th>Nick phụ trách</th><th>Trạng thái</th><th class="col-opt">Gửi lời mời</th><th class="col-wide">Lỗi</th><th></th></tr></thead>
             <tbody>${res.rows.map(targetRow).join("")}</tbody></table></div>
            ${U.pager({ page: filter.page, pageSize: filter.pageSize, total: res.total })}`
         : U.empty("sheet", "Chưa có số nào", "Bấm “Thêm số điện thoại” để nhập từ Excel hoặc dán danh sách.");

@@ -76,8 +76,7 @@ function assignTargets(campaignId) {
   // Gom tat ca lenh ghi vao mot giao dich: 2000 so mat chua toi mot giay
   // thay vi hang phut neu ghi dia tung dong mot.
   const now = Date.now();
-  db.run("BEGIN");
-  try {
+  db.txSync(() => {
     for (const target of pending) {
       let bestId = accounts[0].id;
       let bestLoad = Infinity;
@@ -95,15 +94,7 @@ function assignTargets(campaignId) {
       });
       loads.set(bestId, bestLoad + 1);
     }
-    db.run("COMMIT");
-  } catch (err) {
-    try {
-      db.run("ROLLBACK");
-    } catch (_) {
-      /* giao dich co the da dong */
-    }
-    throw err;
-  }
+  });
   logger.info("engine", `Da phan bo ${pending.length} so dien thoai cho ${accounts.length} nick`);
   return pending.length;
 }

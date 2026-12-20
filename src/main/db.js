@@ -138,7 +138,10 @@ CREATE TABLE IF NOT EXISTS settings (
 
 CREATE INDEX IF NOT EXISTS idx_targets_campaign ON targets(campaign_id, state);
 CREATE INDEX IF NOT EXISTS idx_targets_account ON targets(account_id, state);
+CREATE INDEX IF NOT EXISTS idx_targets_uid ON targets(uid, account_id);
+CREATE INDEX IF NOT EXISTS idx_targets_assign ON targets(campaign_id, account_id);
 CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(account_id, thread_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at);
 CREATE INDEX IF NOT EXISTS idx_threads_last ON threads(last_at);
 CREATE INDEX IF NOT EXISTS idx_alerts_created ON alerts(created_at);
 `;
@@ -146,8 +149,22 @@ CREATE INDEX IF NOT EXISTS idx_alerts_created ON alerts(created_at);
 function init(userDataDir) {
   const dir = path.join(userDataDir, "data");
   fs.mkdirSync(dir, { recursive: true });
-  db = new Database(path.join(dir, "zalo-ketban.db"));
+  const file = path.join(dir, "zalo-ketban.db");
+
+  // Giu mot ban sao truoc khi cham vao luoc do, de con duong lui neu hong.
+  if (fs.existsSync(file)) {
+    try {
+      fs.copyFileSync(file, path.join(dir, "zalo-ketban.backup.db"));
+    } catch (_) {
+      /* khong sao luu duoc thi van chay tiep, khong chan nguoi dung */
+    }
+  }
+
+  db = new Database(file);
   db.exec("PRAGMA journal_mode = WAL;");
+  // WAL + NORMAL la cau hinh chuan cho ung dung desktop: van an toan khi
+  // ung dung sap, va ghi nhanh hon han so voi FULL.
+  db.exec("PRAGMA synchronous = NORMAL;");
   db.exec(SCHEMA);
   return db;
 }
@@ -202,11 +219,22 @@ function update(table, id, data) {
   db.run(sql, params);
 }
 
-/** Chay nhieu lenh ghi trong mot giao dich. Nhanh hon han vi SQLite chi ghi dia mot lan. */
-async function tx(fn) {
+let txDepth = 0;
+
+/**
+ * Chay nhieu lenh ghi trong mot giao dich: SQLite chi ghi dia mot lan thay vi
+ * mot lan moi dong, nhanh hon hang chuc lan.
+ *
+ * Ham truyen vao phai dong bo. Giu mot giao dich mo qua ranh gioi await la
+ * nguy hiem, vi tin nhan Zalo den giua chung se ghi lan vao giao dich do.
+ * Lenh goi long nhau duoc gop vao giao dich ngoai cung.
+ */
+function txSync(fn) {
+  if (txDepth > 0) return fn();
+  txDepth += 1;
   db.exec("BEGIN");
   try {
-    const result = await fn();
+    const result = fn();
     db.exec("COMMIT");
     return result;
   } catch (err) {
@@ -216,6 +244,8 @@ async function tx(fn) {
       /* giao dich co the da dong */
     }
     throw err;
+  } finally {
+    txDepth -= 1;
   }
 }
 
@@ -225,4 +255,4 @@ function params(obj) {
   return out;
 }
 
-module.exports = { init, close, run, all, get, insert, update, params, tx };
+module.exports = { init, close, run, all, get, insert, update, params, txSync };

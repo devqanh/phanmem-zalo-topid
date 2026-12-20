@@ -237,14 +237,15 @@ function register() {
   });
 
   handle("campaigns:targets", ({ id, state, search, limit = 200, offset = 0 }) => {
-    const where = ["campaign_id = :cid"];
+    // Moi cot deu phai ghi ro bang t, vi accounts cung co phone va display_name.
+    const where = ["t.campaign_id = :cid"];
     const filters = { cid: id };
     if (state && state !== "all") {
-      where.push("state = :state");
+      where.push("t.state = :state");
       filters.state = state;
     }
     if (search) {
-      where.push("(phone LIKE :q OR name LIKE :q OR display_name LIKE :q)");
+      where.push("(t.phone LIKE :q OR t.name LIKE :q OR t.display_name LIKE :q)");
       filters.q = `%${search}%`;
     }
     const clause = where.join(" AND ");
@@ -256,7 +257,7 @@ function register() {
       db.params({ ...filters, limit, offset })
     );
     const total = db.get(
-      `SELECT COUNT(*) AS c FROM targets WHERE ${clause}`,
+      `SELECT COUNT(*) AS c FROM targets t WHERE ${clause}`,
       db.params(filters)
     );
     return { rows, total: Number(total.c), stats: campaignStats(id) };
@@ -279,10 +280,12 @@ function register() {
       }
     };
 
-    // Mot giao dich duy nhat: 2000 so chay trong duoi mot giay thay vi hang phut.
-    await db.tx(async () => {
-      for (let i = 0; i < total; i += CHUNK) {
-        const chunk = rows.slice(i, i + CHUNK);
+    // Moi lo la mot giao dich rieng. Gop ca danh sach vao mot giao dich thi
+    // nhanh hon chut it, nhung lai phai giu giao dich mo qua cac lan nhuong
+    // vong lap, va tin nhan Zalo den giua chung se ghi lan vao do.
+    for (let i = 0; i < total; i += CHUNK) {
+      const chunk = rows.slice(i, i + CHUNK);
+      db.txSync(() => {
         for (const row of chunk) {
           db.run(
             `INSERT INTO contacts (phone, name, note, source, created_at)
@@ -310,11 +313,11 @@ function register() {
             })
           );
         }
-        report(Math.min(i + CHUNK, total));
-        // Nhuong vong lap de tien trinh chinh khong bi dong bang.
-        await new Promise((r) => setImmediate(r));
-      }
-    });
+      });
+      report(Math.min(i + CHUNK, total));
+      // Nhuong vong lap de tien trinh chinh khong bi dong bang.
+      await new Promise((r) => setImmediate(r));
+    }
 
     const added = countTargets() - before;
     scheduler.assignTargets(id);

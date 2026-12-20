@@ -552,6 +552,31 @@ td.num { font-variant-numeric: tabular-nums; }
 .pager-pages .gap { color: var(--muted-2); padding: 0 2px; }
 .pager select.input { width: auto; padding: 7px 11px; font-size: 13px; }
 
+/* ============ Co gian theo be rong cua so ============ */
+/* Man hinh hep thi thu gon le trang, thanh ben va an bot cot phu,
+   de bang khong bi khuat cot ma nguoi dung khong biet. */
+@media (max-width: 1340px) {
+  .page { padding: 28px 24px 48px; }
+  .card { padding: 20px; }
+  .table-wrap table { min-width: 780px; }
+  th.col-wide, td.col-wide { display: none; }
+  td.ellipsis { max-width: 170px; }
+}
+
+@media (max-width: 1180px) {
+  :root { --sidebar-w: 212px; }
+  .sidebar { padding: 18px 12px 14px; }
+  .brand { padding: 0 4px 20px; }
+  .page { padding: 24px 18px 44px; }
+  .card { padding: 18px; }
+  .table-wrap table { min-width: 660px; }
+  th.col-opt, td.col-opt { display: none; }
+  td.ellipsis { max-width: 150px; }
+  tbody td { padding: 12px 10px; }
+  thead th { padding: 11px 10px; }
+  .page-head h1 { font-size: 24px; }
+}
+
 .muted { color: var(--muted); }
 .small { font-size: 12.8px; }
 .mono { font-variant-numeric: tabular-nums; }

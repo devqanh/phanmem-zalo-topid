@@ -20,8 +20,12 @@ function write(level, scope, message) {
   } catch (_) {
     /* ghi log that bai khong duoc lam sap ung dung */
   }
-  // eslint-disable-next-line no-console
-  console.log(`[${level}] ${scope}: ${text}`);
+  try {
+    // eslint-disable-next-line no-console
+    console.log(`[${level}] ${scope}: ${text}`);
+  } catch (_) {
+    /* stdout co the da dong khi chay dong goi, khong de no lam sap ung dung */
+  }
 }
 
 const logger = {

@@ -144,21 +144,21 @@ function saveIncomingMessage(accountId, threadId, peerName, content, msgId) {
   const phone = target ? target.phone : null;
   const name = peerName || (target && target.name) || "";
 
-  db.insert("messages", {
-    account_id: accountId,
-    thread_id: threadId,
-    phone,
-    peer_name: name,
-    direction: "in",
-    content,
-    attachments: "[]",
-    msg_id: msgId ? String(msgId) : null,
-    campaign_id: target ? target.campaign_id : null,
-    kind: "incoming",
-    created_at: now,
-  });
-
-  db.run(
+  db.txSync(() => {
+    db.insert("messages", {
+      account_id: accountId,
+      thread_id: threadId,
+      phone,
+      peer_name: name,
+      direction: "in",
+      content,
+      attachments: "[]",
+      msg_id: msgId ? String(msgId) : null,
+      campaign_id: target ? target.campaign_id : null,
+      kind: "incoming",
+      created_at: now,
+    });
+    db.run(
     `INSERT INTO threads (account_id, thread_id, peer_name, phone, last_message, last_at, unread, campaign_id)
      VALUES (:aid, :tid, :name, :phone, :msg, :ts, 1, :cid)
      ON CONFLICT(account_id, thread_id) DO UPDATE SET
@@ -174,9 +174,10 @@ function saveIncomingMessage(accountId, threadId, peerName, content, msgId) {
       phone,
       msg: content.slice(0, 500),
       ts: now,
-      cid: target ? target.campaign_id : null,
-    })
-  );
+        cid: target ? target.campaign_id : null,
+      })
+    );
+  });
 
   broadcast("messages:new", { accountId, threadId, content, peerName: name });
 }
@@ -187,20 +188,21 @@ function recordOutgoing(accountId, threadId, content, attachments, kind, campaig
     "SELECT phone, name FROM targets WHERE uid = :uid AND account_id = :aid LIMIT 1",
     db.params({ uid: threadId, aid: accountId })
   );
-  db.insert("messages", {
-    account_id: accountId,
-    thread_id: threadId,
-    phone: target ? target.phone : null,
-    peer_name: target ? target.name : "",
-    direction: "out",
-    content,
-    attachments: JSON.stringify(attachments || []),
-    msg_id: msgId ? String(msgId) : null,
-    campaign_id: campaignId || null,
-    kind,
-    created_at: now,
-  });
-  db.run(
+  db.txSync(() => {
+    db.insert("messages", {
+      account_id: accountId,
+      thread_id: threadId,
+      phone: target ? target.phone : null,
+      peer_name: target ? target.name : "",
+      direction: "out",
+      content,
+      attachments: JSON.stringify(attachments || []),
+      msg_id: msgId ? String(msgId) : null,
+      campaign_id: campaignId || null,
+      kind,
+      created_at: now,
+    });
+    db.run(
     `INSERT INTO threads (account_id, thread_id, peer_name, phone, last_message, last_at, unread, campaign_id)
      VALUES (:aid, :tid, :name, :phone, :msg, :ts, 0, :cid)
      ON CONFLICT(account_id, thread_id) DO UPDATE SET
@@ -215,9 +217,10 @@ function recordOutgoing(accountId, threadId, content, attachments, kind, campaig
       phone: target ? target.phone : null,
       msg: (content || "[Tep dinh kem]").slice(0, 500),
       ts: now,
-      cid: campaignId || null,
-    })
-  );
+        cid: campaignId || null,
+      })
+    );
+  });
   broadcast("messages:new", { accountId, threadId, content, outgoing: true });
 }
 
