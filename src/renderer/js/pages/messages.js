@@ -45,11 +45,13 @@
     } catch (_) {
       attachments = [];
     }
-    return `<div class="bubble ${m.direction === "out" ? "out" : "in"}">
-      ${m.content ? U.esc(m.content) : '<i style="opacity:.8">[Tệp đính kèm]</i>'}
-      ${attachments.length ? `<div class="bubble-media">${attachments.map((p) => "📎 " + U.esc(U.fileName(p))).join("<br>")}</div>` : ""}
-      <div class="bubble-time">${U.fmtDateTime(m.created_at)}${m.kind && KIND_LABEL[m.kind] ? " · " + KIND_LABEL[m.kind] : ""}</div>
-    </div>`;
+    // Noi chuoi sat nhau vi .bubble giu nguyen khoang trang (white-space: pre-wrap).
+    const body = m.content ? U.esc(m.content.trim()) : '<i style="opacity:.8">[Tệp đính kèm]</i>';
+    const files = attachments.length
+      ? `<div class="bubble-media">${attachments.map((p) => `<span>📎 ${U.esc(U.fileName(p))}</span>`).join("")}</div>`
+      : "";
+    const when = `<div class="bubble-time">${U.fmtDateTime(m.created_at)}${m.kind && KIND_LABEL[m.kind] ? " · " + KIND_LABEL[m.kind] : ""}</div>`;
+    return `<div class="bubble ${m.direction === "out" ? "out" : "in"}">${body}${files}${when}</div>`;
   }
 
   async function loadThreads() {

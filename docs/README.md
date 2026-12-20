@@ -30,22 +30,26 @@ Nếu khách đã là bạn từ trước, hệ thống bỏ qua bước gửi l
 
 ## Chạy thử trước khi chạy hàng loạt
 
-Trang **Chạy thử** cho phép thử nguyên luồng trên một số điện thoại thật rồi xem kết quả từng
-bước, kèm thời gian mỗi bước và gợi ý xử lý khi lỗi:
+Trang **Chạy thử** kiểm tra nguyên kịch bản của một chiến dịch trên một số điện thoại thật, rồi
+cho bấm chạy chiến dịch ngay nếu kết quả tốt. Chọn chiến dịch, chọn nick, nhập một số để thử;
+nội dung và tệp đính kèm lấy nguyên văn từ chiến dịch, không phải nhập lại.
 
-1. Kiểm tra nick Zalo đang kết nối.
-2. Tra số điện thoại trên Zalo, hiện tên và ID tìm được.
-3. Đọc trạng thái kết bạn hiện tại (chưa quen, đang chờ đồng ý, hay đã là bạn).
-4. Gửi lời mời kết bạn thật, rồi hỏi lại Zalo để xác nhận lời mời đã đi.
-5. Gửi tin nhắn thử kèm ảnh hoặc video.
-6. Thu hồi lời mời để trả về trạng thái ban đầu.
+Các bước chạy và kết quả hiện theo thời gian thực, kèm thời gian mỗi bước và gợi ý xử lý khi lỗi:
 
-Ba bước có tác động thật (mời, nhắn, thu hồi) là các công tắc bật/tắt riêng, và luôn có một bước
-xác nhận nêu rõ việc sắp làm trước khi chạy. Tắt hết thì lần thử chỉ tra cứu và đọc trạng thái,
-không gửi gì. Ô **Lấy nội dung từ chiến dịch** nạp sẵn kịch bản của một chiến dịch có thật, nên
-bạn thử đúng nội dung sẽ gửi cho khách. Tin nhắn thử cũng được lưu vào hộp **Hội thoại**.
+1. Kiểm tra kịch bản: thiếu nội dung hay mất tệp ảnh/video trên máy đều bị chặn ngay từ đây.
+2. Kiểm tra nick Zalo đang kết nối.
+3. Tra số điện thoại trên Zalo, hiện tên và ID tìm được.
+4. Đọc trạng thái kết bạn hiện tại (chưa quen, đang chờ đồng ý, hay đã là bạn).
+5. Gửi lời mời kết bạn bằng đúng lời nhắn của chiến dịch, rồi hỏi lại Zalo để xác nhận đã đi.
+6. Gửi thử tin nhắn của chiến dịch, chọn tin sau khi kết bạn hoặc tin nhắn thẳng.
+7. Thu hồi lời mời để trả về trạng thái ban đầu.
 
-Nên thử bằng số điện thoại của chính bạn hoặc đồng nghiệp để không làm phiền khách hàng.
+Ba bước có tác động thật (mời, nhắn, thu hồi) là các công tắc riêng và luôn có bước xác nhận nêu
+rõ việc sắp làm. Tắt hết thì lần thử chỉ kiểm tra kịch bản, tra số và đọc trạng thái, không gửi gì.
+Khi mọi bước đều tốt, nút **Bắt đầu chạy chiến dịch** hiện ngay trong phần kết quả. Trang chi tiết
+chiến dịch cũng có nút **Chạy thử** dẫn thẳng sang đây.
+
+Tin nhắn thử được lưu vào hộp **Hội thoại**. Nên thử bằng số của chính bạn hoặc đồng nghiệp.
 
 ## Cách chống khoá nick
 

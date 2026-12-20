@@ -1,4 +1,4 @@
-/* Trang Chay thu: di qua tung buoc cua luong tren Zalo that. */
+/* Trang Chay thu: thu dung kich ban cua mot chien dich trong mot so dien thoai that. */
 (function () {
   "use strict";
   const U = window.UI;
@@ -12,11 +12,20 @@
     skip: { tone: "blue", icon: "info", label: "Bỏ qua" },
   };
 
+  function parseMedia(json) {
+    try {
+      const v = JSON.parse(json || "[]");
+      return Array.isArray(v) ? v : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
   function stepRow(s) {
     const meta = STATUS_META[s.status] || STATUS_META.running;
-    return `<div class="account-box" data-step="${U.esc(s.key)}">
-      <div class="card-icon ${meta.tone === "green" ? "green" : meta.tone === "red" ? "red" : meta.tone === "amber" ? "amber" : "blue"}"
-           style="width:38px;height:38px;flex:0 0 38px;border-radius:11px">
+    const tone = meta.tone === "green" ? "green" : meta.tone === "red" ? "red" : meta.tone === "amber" ? "amber" : "blue";
+    return `<div class="account-box">
+      <div class="card-icon ${tone}" style="width:38px;height:38px;flex:0 0 38px;border-radius:11px">
         ${s.status === "running" ? '<span class="spinner"></span>' : U.icon(meta.icon, 18)}
       </div>
       <div class="account-meta">
@@ -31,38 +40,78 @@
     </div>`;
   }
 
+  function scriptPreview(c) {
+    if (!c) {
+      return `<div class="notice blue">${U.icon("info", 19)}<div>Chọn một chiến dịch ở trên để xem kịch bản sẽ được dùng khi chạy thử.</div></div>`;
+    }
+    const fu = parseMedia(c.followup_media);
+    const dr = parseMedia(c.direct_media);
+    // Noi chuoi sat nhau vi .script-box giu nguyen khoang trang.
+    const block = (num, title, text, media, empty) => {
+      const body = text && text.trim() ? U.esc(text.trim()) : `<i class="muted">${empty}</i>`;
+      const files = media.length
+        ? `<div class="script-files">${media.map((p) => `<span>📎 ${U.esc(U.fileName(p))}</span>`).join("")}</div>`
+        : "";
+      return `<div class="field"><label>${num}. ${title}</label><div class="script-box">${body}${files}</div></div>`;
+    };
+
+    return `
+      ${block(1, "Lời nhắn gửi kèm lời mời kết bạn", c.friend_msg, [], "Chưa nhập — chiến dịch chưa chạy được")}
+      ${block(2, "Tin nhắn sau khi khách đồng ý kết bạn", c.followup_msg, fu, "Chưa nhập — chiến dịch chưa chạy được")}
+      ${block(3, "Tin nhắn thẳng khi khách không đồng ý", c.direct_msg, dr, "Để trống, sẽ dùng lại nội dung ở mục 2")}
+      <div class="row small muted" style="gap:18px;flex-wrap:wrap">
+        <span>Chờ <b>${c.wait_days}</b> ngày rồi nhắn thẳng</span>
+        <span>Giãn cách <b>${c.min_delay}–${c.max_delay}</b> giây</span>
+        <span>Hạn mức <b>${c.daily_quota}</b> lời mời/nick/ngày</span>
+        <span>Chạy từ <b>${c.work_start}h</b> đến <b>${c.work_end}h</b></span>
+        <span>${c.recall_before_direct ? "Có" : "Không"} thu hồi lời mời trước khi nhắn thẳng</span>
+      </div>`;
+  }
+
   window.Pages.testrun = {
-    async render(root, _params, ctx) {
+    async render(root, params, ctx) {
       const [accounts, campaigns] = await Promise.all([
         U.call(window.api.accounts.list()),
         U.call(window.api.campaigns.list()),
       ]);
-      if (!accounts) return;
+      if (!accounts || !campaigns) return;
 
       const online = accounts.filter((a) => a.live);
-      let media = [];
+      const runnable = campaigns.filter((c) => c.status !== "done");
+      let current = null;
       let running = false;
+      let live = [];
+
+      const preselect = params && params.campaignId ? Number(params.campaignId) : runnable.length ? runnable[0].id : 0;
 
       root.innerHTML = `<div class="page">
         <div class="page-head">
           <div>
             <h1>Chạy <span class="accent">thử</span></h1>
-            <p>Thử toàn bộ luồng trên một số điện thoại thật để chắc chắn mọi bước hoạt động trước khi chạy hàng loạt.</p>
+            <p>Thử đúng kịch bản của một chiến dịch trên một số điện thoại thật, xem chạy ổn rồi mới bấm chạy hàng loạt.</p>
           </div>
         </div>
 
         ${online.length ? "" : `<div class="card"><div class="notice amber">${U.icon("alert", 19)}<div>Chưa có nick Zalo nào đang kết nối. Hãy vào trang <b>Tài khoản Zalo</b> đăng nhập trước khi chạy thử.</div></div></div>`}
+        ${runnable.length ? "" : `<div class="card"><div class="notice amber">${U.icon("alert", 19)}<div>Chưa có chiến dịch nào. Hãy tạo chiến dịch và nhập danh sách số điện thoại trước.</div></div></div>`}
 
         <div class="card">
           <div class="card-head">
             <div class="card-icon indigo">${U.icon("zap", 23)}</div>
             <div class="spacer">
-              <h3 class="card-title">Thiết lập lần thử</h3>
-              <p class="card-sub">Nên dùng số điện thoại của chính bạn hoặc của đồng nghiệp để không làm phiền khách hàng.</p>
+              <h3 class="card-title">Chọn chiến dịch cần kiểm tra</h3>
+              <p class="card-sub">Lần thử dùng nguyên văn nội dung và tệp đính kèm của chiến dịch, không nhập lại gì cả.</p>
             </div>
           </div>
 
           <div class="field-row">
+            <div class="field">
+              <label>Chiến dịch</label>
+              <select class="input" id="campaign">
+                ${runnable.map((c) => `<option value="${c.id}" ${c.id === preselect ? "selected" : ""}>${U.esc(c.name)} — ${c.stats.total} số</option>`).join("")}
+                ${runnable.length ? "" : '<option value="">Chưa có chiến dịch</option>'}
+              </select>
+            </div>
             <div class="field">
               <label>Nick Zalo dùng để thử</label>
               <select class="input" id="account">
@@ -71,53 +120,50 @@
               </select>
             </div>
             <div class="field">
-              <label>Số điện thoại cần thử</label>
+              <label>Số điện thoại để thử</label>
               <input class="input mono" id="phone" placeholder="0912345678" autocomplete="off">
+              <div class="hint">Nên dùng số của bạn hoặc đồng nghiệp.</div>
             </div>
-            <div class="field">
-              <label>Lấy nội dung từ chiến dịch</label>
-              <select class="input" id="campaign">
-                <option value="">— Tự nhập bên dưới —</option>
-                ${campaigns.map((c) => `<option value="${c.id}">${U.esc(c.name)}</option>`).join("")}
-              </select>
+          </div>
+
+          <div id="preview"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-icon amber">${U.icon("shield", 23)}</div>
+            <div class="spacer">
+              <h3 class="card-title">Mức độ thử</h3>
+              <p class="card-sub">Chọn những bước thực sự tác động lên Zalo trong lần thử này.</p>
             </div>
           </div>
 
           <div class="field">
-            <label>Lời nhắn gửi kèm lời mời kết bạn</label>
-            <textarea class="textarea" id="friendMessage" style="min-height:70px" placeholder="Xin chào, mình muốn kết bạn để trao đổi thêm."></textarea>
-          </div>
-
-          <div class="field">
-            <label>Tin nhắn thử</label>
-            <textarea class="textarea" id="message" style="min-height:70px" placeholder="Đây là tin nhắn thử từ phần mềm."></textarea>
-            <div class="row mt-16">
-              <button class="btn sm" id="pick">${U.icon("image", 15)} Thêm ảnh / video</button>
-              <span class="small muted" id="mediaCount">0 tệp đính kèm</span>
-            </div>
-            <div id="mediaChips"></div>
-          </div>
-
-          <div class="field">
-            <label>Những việc sẽ thực hiện thật trên Zalo</label>
-            <div class="col" style="gap:12px;margin-top:8px">
+            <div class="col" style="gap:14px">
               <label class="switch"><input type="checkbox" id="doInvite" checked><span class="track"></span>
-                <span>Gửi lời mời kết bạn thật</span></label>
+                <span>Gửi lời mời kết bạn bằng lời nhắn ở mục 1</span></label>
               <label class="switch"><input type="checkbox" id="doMessage"><span class="track"></span>
-                <span>Gửi tin nhắn thử thật</span></label>
+                <span>Gửi thử luôn tin nhắn của chiến dịch</span></label>
+              <div id="kindRow" style="display:none;padding-left:58px">
+                <select class="input" id="messageKind" style="max-width:340px">
+                  <option value="followup">Tin nhắn sau khi kết bạn (mục 2)</option>
+                  <option value="direct">Tin nhắn thẳng (mục 3)</option>
+                </select>
+                <div class="hint">Khi chạy thật, tin ở mục 2 chỉ gửi sau khi khách đồng ý. Bật ở đây để kiểm tra nội dung và ảnh/video có gửi được không.</div>
+              </div>
               <label class="switch"><input type="checkbox" id="doRecall"><span class="track"></span>
-                <span>Thu hồi lời mời ngay sau khi thử</span></label>
+                <span>Thu hồi lời mời ngay sau khi thử xong</span></label>
             </div>
-            <div class="hint">Tắt hết các mục trên thì lần thử chỉ tra cứu số và đọc trạng thái, không gửi gì cả.</div>
+            <div class="hint">Tắt hết thì lần thử chỉ kiểm tra kịch bản, tra số và đọc trạng thái — không gửi gì cả.</div>
           </div>
 
           <div class="notice amber">${U.icon("alert", 19)}<div>
-            Các bước được bật ở trên tác động thật lên tài khoản Zalo và người nhận sẽ nhận được thông báo.
-            Luôn có một bước xác nhận trước khi chạy.
+            Các bước được bật tác động thật lên Zalo và người nhận sẽ thấy thông báo. Luôn có bước xác nhận trước khi chạy.
           </div></div>
 
-          <div class="mt-16">
-            <button class="btn primary" id="start" ${online.length ? "" : "disabled"}>${U.icon("play", 17)} Bắt đầu chạy thử</button>
+          <div class="mt-16 row">
+            <button class="btn primary" id="start" ${online.length && runnable.length ? "" : "disabled"}>${U.icon("play", 17)} Chạy thử chiến dịch</button>
+            <button class="btn" id="openCampaign">${U.icon("megaphone", 17)} Mở chiến dịch để sửa</button>
           </div>
         </div>
 
@@ -128,6 +174,7 @@
               <h3 class="card-title">Kết quả từng bước</h3>
               <p class="card-sub" id="resultSub">Đang chạy…</p>
             </div>
+            <div id="startCampaignWrap"></div>
           </div>
           <div id="steps"></div>
         </div>
@@ -135,80 +182,55 @@
 
       const $ = (s) => root.querySelector(s);
 
-      function renderMedia() {
-        $("#mediaCount").textContent = `${media.length} tệp đính kèm`;
-        $("#mediaChips").innerHTML = media.length
-          ? `<div class="media-chips">${media.map((p, i) => `<div class="chip">${U.icon("image", 14)}<span>${U.esc(U.fileName(p))}</span><button data-i="${i}">${U.icon("x", 14)}</button></div>`).join("")}</div>`
-          : "";
-        $("#mediaChips").querySelectorAll("[data-i]").forEach((b) => {
-          b.onclick = () => {
-            media.splice(Number(b.dataset.i), 1);
-            renderMedia();
-          };
-        });
+      async function loadCampaign(id) {
+        current = id ? await U.call(window.api.campaigns.get(id)) : null;
+        $("#preview").innerHTML = scriptPreview(current);
       }
 
-      $("#pick").onclick = async () => {
-        const res = await U.call(window.api.pickMedia(), "Không chọn được tệp");
-        if (!res || res.canceled) return;
-        media = media.concat(res.files);
-        renderMedia();
+      $("#campaign").onchange = (e) => loadCampaign(Number(e.target.value));
+      $("#doMessage").onchange = (e) => {
+        $("#kindRow").style.display = e.target.checked ? "" : "none";
       };
-
-      $("#campaign").onchange = async (e) => {
-        const id = Number(e.target.value);
-        if (!id) return;
-        const c = await U.call(window.api.campaigns.get(id));
-        if (!c) return;
-        $("#friendMessage").value = c.friend_msg || "";
-        $("#message").value = c.followup_msg || "";
-        try {
-          media = JSON.parse(c.followup_media || "[]");
-        } catch (_) {
-          media = [];
-        }
-        renderMedia();
-        U.toast("Đã lấy nội dung", `Dùng kịch bản của chiến dịch "${c.name}".`, "green");
+      $("#openCampaign").onclick = () => {
+        if (current) ctx.go("campaigns", { id: current.id });
       };
-
-      /* ---------- Chạy thử ---------- */
-      const stepsEl = () => $("#steps");
-      let live = [];
+      $("#phone").onkeydown = (e) => {
+        if (e.key === "Enter") $("#start").click();
+      };
 
       const unsubscribe = window.api.on("test:progress", (step) => {
-        const idx = live.findIndex((s) => s.key === step.key);
-        if (idx >= 0) live[idx] = step;
+        const i = live.findIndex((s) => s.key === step.key);
+        if (i >= 0) live[i] = step;
         else live.push(step);
-        stepsEl().innerHTML = live.map(stepRow).join("");
+        $("#steps").innerHTML = live.map(stepRow).join("");
       });
 
       $("#start").onclick = async () => {
-        if (running) return;
+        if (running || !current) return;
         const phone = $("#phone").value.trim();
         if (!phone) {
           $("#phone").focus();
-          return U.toast("Chưa nhập số điện thoại", "Hãy nhập số cần chạy thử.", "amber");
+          return U.toast("Chưa nhập số điện thoại", "Hãy nhập một số để chạy thử.", "amber");
         }
+
         const opts = {
+          campaignId: current.id,
           accountId: Number($("#account").value),
           phone,
-          friendMessage: $("#friendMessage").value,
-          message: $("#message").value,
-          media,
           doInvite: $("#doInvite").checked,
           doMessage: $("#doMessage").checked,
+          messageKind: $("#messageKind").value,
           doRecall: $("#doRecall").checked,
         };
 
-        const realActions = [];
-        if (opts.doInvite) realActions.push("gửi lời mời kết bạn");
-        if (opts.doMessage) realActions.push("gửi tin nhắn thử");
-        if (opts.doRecall) realActions.push("thu hồi lời mời sau khi thử");
-
-        if (realActions.length) {
+        const acts = [];
+        if (opts.doInvite) acts.push("gửi lời mời kết bạn");
+        if (opts.doMessage) acts.push(opts.messageKind === "direct" ? "gửi tin nhắn thẳng" : "gửi tin nhắn sau kết bạn");
+        if (opts.doRecall) acts.push("thu hồi lời mời sau khi thử");
+        if (acts.length) {
           const yes = await U.confirmDialog(
-            `Chạy thử với số ${phone}?`,
-            `Phần mềm sẽ ${realActions.join(", ")}. Người nhận sẽ thấy thông báo thật trên Zalo.`,
+            `Chạy thử "${current.name}" với số ${phone}?`,
+            `Phần mềm sẽ ${acts.join(", ")} bằng đúng nội dung của chiến dịch. Người nhận sẽ thấy thông báo thật trên Zalo.`,
             "Chạy thử ngay"
           );
           if (!yes) return;
@@ -218,7 +240,8 @@
         live = [];
         $("#resultCard").style.display = "";
         $("#resultSub").textContent = "Đang chạy…";
-        stepsEl().innerHTML = "";
+        $("#steps").innerHTML = "";
+        $("#startCampaignWrap").innerHTML = "";
         $("#start").disabled = true;
         $("#start").innerHTML = '<span class="spinner"></span> Đang chạy thử';
 
@@ -226,36 +249,41 @@
 
         running = false;
         $("#start").disabled = false;
-        $("#start").innerHTML = `${U.icon("play", 17)} Bắt đầu chạy thử`;
-
+        $("#start").innerHTML = `${U.icon("play", 17)} Chạy thử chiến dịch`;
         if (!res) {
           $("#resultSub").textContent = "Lần thử không hoàn tất.";
           return;
         }
 
         live = res.results;
-        stepsEl().innerHTML = live.map(stepRow).join("");
+        $("#steps").innerHTML = live.map(stepRow).join("");
         const failed = live.filter((s) => s.status === "fail").length;
         const warned = live.filter((s) => s.status === "warn").length;
 
         if (res.ok && !failed && !warned) {
-          $("#resultSub").textContent = `Toàn bộ ${live.length} bước chạy tốt trong ${(res.ms / 1000).toFixed(1)} giây. Luồng đã sẵn sàng chạy thật.`;
-          U.toast("Luồng hoạt động tốt", "Mọi bước đều thành công trên Zalo thật.", "green");
+          $("#resultSub").textContent = `Cả ${live.length} bước đều tốt trong ${(res.ms / 1000).toFixed(1)} giây. Chiến dịch sẵn sàng chạy thật.`;
+          U.toast("Kịch bản chạy tốt", "Có thể bắt đầu chiến dịch ngay.", "green");
+          if (current.status !== "running") {
+            $("#startCampaignWrap").innerHTML = `<button class="btn primary" id="startCampaign">${U.icon("play", 17)} Bắt đầu chạy chiến dịch</button>`;
+            $("#startCampaign").onclick = async () => {
+              const r = await window.api.campaigns.setStatus(current.id, "running");
+              if (!r.ok) return U.toast("Chưa chạy được", r.error, "amber");
+              U.toast("Chiến dịch đang chạy", `"${current.name}" đã bắt đầu gửi lời mời.`, "green");
+              ctx.go("campaigns", { id: current.id });
+            };
+          } else {
+            $("#startCampaignWrap").innerHTML = `<span class="pill green"><span class="dot"></span>Chiến dịch đang chạy</span>`;
+          }
         } else if (res.ok) {
-          $("#resultSub").textContent = `Hoàn tất với ${warned} bước cần xem lại.`;
+          $("#resultSub").textContent = `Hoàn tất nhưng có ${warned} bước cần xem lại.`;
           U.toast("Hoàn tất, có cảnh báo", "Xem chi tiết từng bước bên dưới.", "amber");
         } else {
-          $("#resultSub").textContent = "Dừng lại ở bước thất bại. Xem gợi ý xử lý bên dưới.";
-          U.toast("Luồng chưa chạy được", "Xem bước bị lỗi để biết nguyên nhân.", "red");
+          $("#resultSub").textContent = "Dừng ở bước thất bại. Xem gợi ý xử lý bên dưới rồi sửa chiến dịch.";
+          U.toast("Kịch bản chưa chạy được", "Xem bước bị lỗi để biết nguyên nhân.", "red");
         }
       };
 
-      $("#phone").onkeydown = (e) => {
-        if (e.key === "Enter") $("#start").click();
-      };
-
-      renderMedia();
-      void ctx;
+      await loadCampaign(preselect);
       return () => unsubscribe();
     },
   };

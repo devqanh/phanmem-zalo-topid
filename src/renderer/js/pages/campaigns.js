@@ -325,6 +325,7 @@
         <div class="spacer"></div>
         <div class="page-head-actions">
           <span class="pill ${meta.tone}"><span class="dot"></span>${meta.label}</span>
+          <button class="btn" data-act="test">${U.icon("zap", 17)} Chạy thử</button>
           ${c.status === "running"
             ? `<button class="btn" data-act="pause">${U.icon("pause", 17)} Tạm dừng</button>`
             : `<button class="btn primary" data-act="start">${U.icon("play", 17)} Chạy chiến dịch</button>`}
@@ -437,6 +438,10 @@
     }
 
     $('[data-act="back"]').onclick = () => ctx.go("campaigns");
+    $('[data-act="test"]').onclick = async () => {
+      await save(true);
+      ctx.go("testrun", { campaignId: id });
+    };
     $('[data-act="save"]').onclick = () => save(false);
     $('[data-act="import"]').onclick = () => importModal(id, () => ctx.go("campaigns", { id }));
 
