@@ -51,6 +51,26 @@ chiến dịch cũng có nút **Chạy thử** dẫn thẳng sang đây.
 
 Tin nhắn thử được lưu vào hộp **Hội thoại**. Nên thử bằng số của chính bạn hoặc đồng nghiệp.
 
+## Chọn nick cho từng chiến dịch
+
+Mỗi chiến dịch có một danh sách nick riêng, đặt ở thẻ **Nick chạy chiến dịch này** trong trang
+chi tiết. Chỉ những nick được bật mới nhận số điện thoại của chiến dịch đó, nên bạn chia được
+nick này chạy nhóm khách A, nick kia chạy nhóm khách B. Chiến dịch tạo mới mặc định dùng mọi nick
+đang bật; nick thêm vào sau không tự tham gia chiến dịch cũ, phải bật tay.
+
+Khi bỏ một nick khỏi chiến dịch, những số **chưa gửi lời mời** của nick đó được trả về và chia
+lại cho các nick còn lại. Những số **đã gửi lời mời hoặc đã kết bạn thì vẫn do chính nick cũ chăm
+tiếp**, không chuyển sang nick khác. Lý do: lời mời kết bạn thuộc về đúng tài khoản đã gửi nó, nếu
+để nick khác nhắn tiếp thì tin nhắn sẽ đến từ một người mà khách chưa từng kết bạn. Giao diện báo
+rõ còn bao nhiêu số đang ở tình trạng này.
+
+Chiến dịch không có nick nào đang kết nối thì không bấm chạy được, và phần mềm nói rõ là do chưa
+chọn nick hay do chưa có nick nào đăng nhập.
+
+Hạn mức mỗi ngày lấy mức chặt hơn giữa hạn mức của nick và hạn mức của chiến dịch. Một nick dùng
+cho nhiều chiến dịch vẫn chỉ gửi tối đa bằng hạn mức của chính nó trong một ngày, vì số lượt gửi
+được đếm theo nick chứ không theo chiến dịch.
+
 ## Cách chống khoá nick
 
 - **Phân bổ nhiều nick.** Số điện thoại mới được giao cho nick đang giữ ít mục tiêu nhất, nên
@@ -143,6 +163,7 @@ Electron chung chung, hiển thị sai biểu tượng trên thanh tác vụ và
 
 ```bash
 npm test            # chạy cả bốn bộ bên dưới
+npm run test:assignment   # chọn nick cho chiến dịch và cách chia số
 npm run test:perf   # thời gian phản hồi của mọi API và mọi trang
 npm run test:engine # các tác vụ chạy nền: vòng lặp lập lịch, phân bổ, tin nhắn đến
 npm run test:concurrency  # tin nhắn đến xen vào giữa lúc đang nhập danh sách

@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld("api", {
     create: (name) => invoke("campaigns:create", { name }),
     update: (id, patch) => invoke("campaigns:update", { id, patch }),
     setStatus: (id, status) => invoke("campaigns:setStatus", { id, status }),
+    setAccounts: (id, accountIds) => invoke("campaigns:setAccounts", { id, accountIds }),
     remove: (id) => invoke("campaigns:delete", { id }),
     targets: (opts) => invoke("campaigns:targets", opts),
     addTargets: (id, rows) => invoke("campaigns:addTargets", { id, rows }),

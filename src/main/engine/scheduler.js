@@ -52,8 +52,13 @@ function resetQuotaIfNeeded(account) {
 
 /** Phan bo deu cac so dien thoai chua gan cho cac nick dang hoat dong. */
 function assignTargets(campaignId) {
+  // Chi chia cho nhung nick da duoc chon cho chinh chien dich nay.
   const accounts = db.all(
-    "SELECT id FROM accounts WHERE enabled = 1 AND status = 'online' ORDER BY id"
+    `SELECT a.id FROM accounts a
+     JOIN campaign_accounts ca ON ca.account_id = a.id
+     WHERE ca.campaign_id = :cid AND a.enabled = 1 AND a.status = 'online'
+     ORDER BY a.id`,
+    db.params({ cid: campaignId })
   );
   if (!accounts.length) return 0;
 
@@ -319,8 +324,14 @@ async function runAccountStep(campaign, account) {
   const task = nextTask(campaign, account.id);
   if (!task) return false;
 
-  // Han muc ngay chi ap dung cho loi moi ket ban.
-  if (task.kind === "invite" && account.sent_today >= (campaign.daily_quota || account.daily_quota)) {
+  // Han muc ngay chi ap dung cho loi moi ket ban. sent_today dem theo nick
+  // tren toan bo cac chien dich, nen lay muc chat hon giua hai cai de khong
+  // bao gio vuot ca gioi han cua nick lan gioi han cua chien dich.
+  const quota = Math.min(
+    Number(account.daily_quota) || Infinity,
+    Number(campaign.daily_quota) || Infinity
+  );
+  if (task.kind === "invite" && account.sent_today >= quota) {
     return false;
   }
 
@@ -377,8 +388,17 @@ async function tick() {
       if (!inWorkHours(campaign)) continue;
       assignTargets(campaign.id);
 
+      // Duyet dung nhung nick dang giu viec cua chien dich nay. Cach nay bao
+      // gom ca nick da bi bo khoi danh sach nhung van con loi moi dang treo,
+      // vi loi moi thuoc ve dung nick da gui, khong the chuyen cho nick khac.
       const accounts = db.all(
-        "SELECT * FROM accounts WHERE enabled = 1 AND status = 'online' ORDER BY id"
+        `SELECT DISTINCT a.* FROM accounts a
+         JOIN targets t ON t.account_id = a.id
+         WHERE t.campaign_id = :cid
+           AND t.state IN ('pending', 'invited', 'accepted')
+           AND a.enabled = 1 AND a.status = 'online'
+         ORDER BY a.id`,
+        db.params({ cid: campaign.id })
       );
       for (const account of accounts) {
         resetQuotaIfNeeded(account);

@@ -25,6 +25,31 @@ function handle(channel, fn) {
   });
 }
 
+/** Danh sach moi nick kem trang thai chon va so muc tieu dang giu trong chien dich. */
+function campaignAccounts(campaignId) {
+  return db
+    .all(
+      `SELECT a.id, a.display_name, a.avatar, a.status, a.enabled, a.daily_quota, a.sent_today,
+              CASE WHEN ca.account_id IS NULL THEN 0 ELSE 1 END AS selected,
+              (SELECT COUNT(*) FROM targets t
+                WHERE t.campaign_id = :cid AND t.account_id = a.id) AS assigned,
+              (SELECT COUNT(*) FROM targets t
+                WHERE t.campaign_id = :cid AND t.account_id = a.id
+                  AND t.state IN ('invited', 'accepted')) AS inflight
+       FROM accounts a
+       LEFT JOIN campaign_accounts ca
+              ON ca.account_id = a.id AND ca.campaign_id = :cid
+       ORDER BY a.created_at ASC`,
+      db.params({ cid: campaignId })
+    )
+    .map((r) => ({
+      ...r,
+      selected: Number(r.selected) === 1,
+      assigned: Number(r.assigned),
+      inflight: Number(r.inflight),
+    }));
+}
+
 function campaignStats(campaignId) {
   const rows = db.all(
     "SELECT state, COUNT(*) AS c FROM targets WHERE campaign_id = :cid GROUP BY state",
@@ -131,6 +156,7 @@ function register() {
   handle("accounts:remove", async ({ id }) => {
     await zalo.logout(id);
     db.run("UPDATE targets SET account_id = NULL WHERE account_id = :id", db.params({ id }));
+    db.run("DELETE FROM campaign_accounts WHERE account_id = :id", db.params({ id }));
     db.run("DELETE FROM accounts WHERE id = :id", db.params({ id }));
     return true;
   });
@@ -149,13 +175,72 @@ function register() {
     db.all("SELECT * FROM campaigns ORDER BY created_at DESC").map((c) => ({
       ...c,
       stats: campaignStats(c.id),
+      accountCount: Number(
+        db.get(
+          `SELECT COUNT(*) AS c FROM campaign_accounts ca
+           JOIN accounts a ON a.id = ca.account_id
+           WHERE ca.campaign_id = :cid AND a.enabled = 1`,
+          db.params({ cid: c.id })
+        ).c
+      ),
     }))
   );
 
   handle("campaigns:get", ({ id }) => {
     const c = db.get("SELECT * FROM campaigns WHERE id = :id", db.params({ id }));
     if (!c) throw new Error("Khong tim thay chien dich");
-    return { ...c, stats: campaignStats(id) };
+    return { ...c, stats: campaignStats(id), accounts: campaignAccounts(id) };
+  });
+
+  handle("campaigns:setAccounts", ({ id, accountIds }) => {
+    const ids = [...new Set((accountIds || []).map(Number).filter(Boolean))];
+    const before = db
+      .all("SELECT account_id FROM campaign_accounts WHERE campaign_id = :cid", db.params({ cid: id }))
+      .map((r) => Number(r.account_id));
+    const removed = before.filter((a) => !ids.includes(a));
+
+    db.txSync(() => {
+      db.run("DELETE FROM campaign_accounts WHERE campaign_id = :cid", db.params({ cid: id }));
+      for (const a of ids) {
+        db.run(
+          "INSERT OR IGNORE INTO campaign_accounts (campaign_id, account_id) VALUES (:c, :a)",
+          db.params({ c: id, a })
+        );
+      }
+      // Tra lai nhung so chua gui loi moi cua nick bi bo, de chia lai cho nick khac.
+      // Nhung so da mời hoac da ket ban thi giu nguyen: loi moi thuoc ve dung
+      // nick da gui, chuyen sang nick khac thi tin nhan se den tu mot nguoi la.
+      if (removed.length) {
+        db.run(
+          `UPDATE targets SET account_id = NULL, updated_at = :ts
+           WHERE campaign_id = :cid AND state = 'pending'
+             AND account_id IN (${removed.join(",")})`,
+          db.params({ cid: id, ts: Date.now() })
+        );
+      }
+    });
+
+    const reassigned = scheduler.assignTargets(id);
+    let keptInflight = 0;
+    if (removed.length) {
+      keptInflight = Number(
+        db.get(
+          `SELECT COUNT(*) AS c FROM targets
+           WHERE campaign_id = :cid AND state IN ('invited', 'accepted')
+             AND account_id IN (${removed.join(",")})`,
+          db.params({ cid: id })
+        ).c
+      );
+    }
+    const usable = Number(
+      db.get(
+        `SELECT COUNT(*) AS c FROM accounts a
+         JOIN campaign_accounts ca ON ca.account_id = a.id
+         WHERE ca.campaign_id = :cid AND a.enabled = 1 AND a.status = 'online'`,
+        db.params({ cid: id })
+      ).c
+    );
+    return { selected: ids.length, reassigned, keptInflight, usable };
   });
 
   handle("campaigns:create", ({ name }) => {
@@ -181,6 +266,13 @@ function register() {
       created_at: now,
       updated_at: now,
     });
+    // Chien dich moi mac dinh dung moi nick dang bat, nguoi dung bo bot sau.
+    for (const a of db.all("SELECT id FROM accounts WHERE enabled = 1")) {
+      db.run(
+        "INSERT OR IGNORE INTO campaign_accounts (campaign_id, account_id) VALUES (:c, :a)",
+        db.params({ c: id, a: a.id })
+      );
+    }
     return { id };
   });
 
@@ -212,10 +304,18 @@ function register() {
   handle("campaigns:setStatus", ({ id, status }) => {
     if (status === "running") {
       const online = db.get(
-        "SELECT COUNT(*) AS c FROM accounts WHERE enabled = 1 AND status = 'online'"
+        `SELECT COUNT(*) AS c FROM accounts a
+         JOIN campaign_accounts ca ON ca.account_id = a.id
+         WHERE ca.campaign_id = :cid AND a.enabled = 1 AND a.status = 'online'`,
+        db.params({ cid: id })
       );
       if (Number(online.c) === 0) {
-        throw new Error("Chua co nick Zalo nao dang dang nhap. Hay them tai khoan truoc.");
+        const any = db.get("SELECT COUNT(*) AS c FROM accounts WHERE enabled = 1 AND status = 'online'");
+        throw new Error(
+          Number(any.c) === 0
+            ? "Chua co nick Zalo nao dang dang nhap. Hay them tai khoan truoc."
+            : "Chien dich nay chua chon nick nao dang hoat dong. Hay chon nick o muc Nick chay chien dich."
+        );
       }
       const c = db.get("SELECT * FROM campaigns WHERE id = :id", db.params({ id }));
       if (!c.friend_msg || !c.friend_msg.trim()) {
@@ -232,6 +332,7 @@ function register() {
 
   handle("campaigns:delete", ({ id }) => {
     db.run("DELETE FROM targets WHERE campaign_id = :id", db.params({ id }));
+    db.run("DELETE FROM campaign_accounts WHERE campaign_id = :id", db.params({ id }));
     db.run("DELETE FROM campaigns WHERE id = :id", db.params({ id }));
     return true;
   });
@@ -520,4 +621,4 @@ function register() {
   });
 }
 
-module.exports = { register, campaignStats };
+module.exports = { register, campaignStats, campaignAccounts };

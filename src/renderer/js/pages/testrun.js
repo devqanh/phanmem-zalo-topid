@@ -185,6 +185,16 @@
       async function loadCampaign(id) {
         current = id ? await U.call(window.api.campaigns.get(id)) : null;
         $("#preview").innerHTML = scriptPreview(current);
+
+        // Chi cho chon nick thuc su chay chien dich nay, de lan thu giong that.
+        const allowed = current
+          ? (current.accounts || []).filter((a) => a.selected && a.status === "online")
+          : [];
+        const sel = $("#account");
+        sel.innerHTML = allowed.length
+          ? allowed.map((a) => `<option value="${a.id}">${U.esc(a.display_name)}</option>`).join("")
+          : '<option value="">Chiến dịch này chưa có nick nào kết nối</option>';
+        $("#start").disabled = !allowed.length || !runnable.length;
       }
 
       $("#campaign").onchange = (e) => loadCampaign(Number(e.target.value));

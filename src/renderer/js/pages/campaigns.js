@@ -41,7 +41,7 @@
         <div class="card-icon indigo">${U.icon("megaphone", 23)}</div>
         <div class="spacer">
           <h3 class="card-title">${U.esc(c.name)}</h3>
-          <p class="card-sub">${s.total} số điện thoại · chờ ${c.wait_days} ngày rồi nhắn thẳng nếu không kết bạn</p>
+          <p class="card-sub">${s.total} số điện thoại · ${c.accountCount || 0} nick phụ trách · chờ ${c.wait_days} ngày rồi nhắn thẳng nếu không kết bạn</p>
         </div>
         <span class="pill ${meta.tone}"><span class="dot"></span>${meta.label}</span>
       </div>
@@ -117,6 +117,59 @@
     if (!list.length) return "";
     return `<div class="media-chips">${list.map((p, i) => `<div class="chip">${U.icon("image", 14)}<span title="${U.esc(p)}">${U.esc(U.fileName(p))}</span>
       <button data-rm="${key}" data-i="${i}" title="Bỏ tệp này">${U.icon("x", 14)}</button></div>`).join("")}</div>`;
+  }
+
+  function accountsCard(c) {
+    const list = c.accounts || [];
+    const chosen = list.filter((a) => a.selected);
+    const usable = chosen.filter((a) => a.enabled && a.status === "online");
+    const orphan = list.filter((a) => !a.selected && a.inflight > 0);
+
+    const row = (a) => {
+      const tone = a.status === "online" ? "green" : a.status === "error" ? "red" : "";
+      const label = a.status === "online" ? "Đã kết nối" : a.status === "error" ? "Lỗi phiên" : "Ngoại tuyến";
+      return `<div class="account-box">
+        <label class="switch" style="gap:14px;flex:1;min-width:0">
+          <input type="checkbox" data-acc="${a.id}" ${a.selected ? "checked" : ""} ${a.enabled ? "" : "disabled"}>
+          <span class="track"></span>
+          <span style="display:flex;align-items:center;gap:12px;min-width:0">
+            ${U.avatar(a.avatar, a.display_name, true)}
+            <span class="col" style="min-width:0">
+              <span class="account-name">${U.esc(a.display_name || "Tài khoản Zalo")}</span>
+              <span class="account-sub">Giữ ${a.assigned} số${a.inflight ? ` · ${a.inflight} đang chờ phản hồi` : ""} · hạn mức ${a.daily_quota}/ngày, đã gửi ${a.sent_today || 0}</span>
+            </span>
+          </span>
+        </label>
+        <span class="pill ${tone} sm"><span class="dot"></span>${label}</span>
+      </div>`;
+    };
+
+    let notice;
+    if (!chosen.length) {
+      notice = `<div class="notice red">${U.icon("alert", 19)}<div>Chưa chọn nick nào, chiến dịch sẽ không chạy được. Hãy bật ít nhất một nick.</div></div>`;
+    } else if (!usable.length) {
+      notice = `<div class="notice amber">${U.icon("alert", 19)}<div>Đã chọn ${chosen.length} nick nhưng không nick nào đang kết nối. Vào trang Tài khoản Zalo để kết nối lại.</div></div>`;
+    } else {
+      notice = `<div class="notice">${U.icon("checkCircle", 19)}<div>Số điện thoại được chia đều cho <b>${usable.length}</b> nick đang kết nối, mỗi nick tối đa <b>${Math.min(c.daily_quota, Math.min(...usable.map((a) => a.daily_quota)))}</b> lời mời mỗi ngày.</div></div>`;
+    }
+
+    return `<div class="card">
+      <div class="card-head">
+        <div class="card-icon blue">${U.icon("users", 23)}</div>
+        <div class="spacer">
+          <h3 class="card-title">Nick chạy chiến dịch này</h3>
+          <p class="card-sub">Chỉ những nick được bật ở đây mới gửi lời mời và nhắn tin cho danh sách của chiến dịch.</p>
+        </div>
+        <button class="btn sm" data-acc-all="1">Chọn tất cả</button>
+        <button class="btn sm" data-acc-none="1">Bỏ chọn hết</button>
+      </div>
+      ${list.length ? list.map(row).join("") : `<div class="notice amber">${U.icon("alert", 19)}<div>Chưa có tài khoản Zalo nào. Hãy thêm nick ở trang Tài khoản Zalo.</div></div>`}
+      ${orphan.length ? `<div class="notice blue mt-16">${U.icon("info", 19)}<div>
+        ${orphan.length} nick đã bỏ chọn nhưng vẫn còn ${orphan.reduce((n, a) => n + a.inflight, 0)} số đang chờ phản hồi.
+        Những số đó vẫn do chính nick đã gửi lời mời chăm tiếp, vì lời mời thuộc về nick đó.
+      </div></div>` : ""}
+      <div class="mt-16">${notice}</div>
+    </div>`;
   }
 
   function configCard(c, media) {
@@ -361,7 +414,8 @@
         <div class="stat red"><div class="stat-label">${U.icon("alert", 16)} Lỗi / không có Zalo</div><div class="stat-value">${s.failed + s.no_zalo}</div></div>
       </div>
 
-      <div class="mt-16">${configCard(c, media)}</div>
+      <div class="mt-16">${accountsCard(c)}</div>
+      ${configCard(c, media)}
       ${rulesCard(c)}
 
       <div class="card">
@@ -486,6 +540,34 @@
       }
       return Boolean(okRes);
     }
+
+    async function saveAccounts(ids) {
+      const res = await U.call(window.api.campaigns.setAccounts(id, ids), "Không lưu được danh sách nick");
+      if (!res) return;
+      const parts = [`Đang dùng ${res.selected} nick`];
+      if (res.reassigned) parts.push(`${res.reassigned} số được chia lại`);
+      if (res.keptInflight) parts.push(`${res.keptInflight} số đang chờ vẫn do nick cũ chăm tiếp`);
+      U.toast(
+        res.usable ? "Đã cập nhật nick" : "Đã lưu nhưng chưa có nick nào kết nối",
+        parts.join(" · "),
+        res.usable ? "green" : "amber"
+      );
+      ctx.go("campaigns", { id });
+    }
+
+    const currentAccountIds = () =>
+      [...root.querySelectorAll("[data-acc]")].filter((b) => b.checked).map((b) => Number(b.dataset.acc));
+
+    root.querySelectorAll("[data-acc]").forEach((box) => {
+      box.onchange = () => saveAccounts(currentAccountIds());
+    });
+    const allBtn = root.querySelector("[data-acc-all]");
+    if (allBtn) {
+      allBtn.onclick = () =>
+        saveAccounts((c.accounts || []).filter((a) => a.enabled).map((a) => a.id));
+    }
+    const noneBtn = root.querySelector("[data-acc-none]");
+    if (noneBtn) noneBtn.onclick = () => saveAccounts([]);
 
     $('[data-act="back"]').onclick = () => ctx.go("campaigns");
     $('[data-act="test"]').onclick = async () => {

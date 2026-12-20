@@ -59,6 +59,12 @@ CREATE TABLE IF NOT EXISTS campaigns (
   updated_at INTEGER
 );
 
+CREATE TABLE IF NOT EXISTS campaign_accounts (
+  campaign_id INTEGER NOT NULL,
+  account_id INTEGER NOT NULL,
+  PRIMARY KEY (campaign_id, account_id)
+);
+
 CREATE TABLE IF NOT EXISTS targets (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   campaign_id INTEGER NOT NULL,
@@ -144,6 +150,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(account_id, thread_id
 CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at);
 CREATE INDEX IF NOT EXISTS idx_threads_last ON threads(last_at);
 CREATE INDEX IF NOT EXISTS idx_alerts_created ON alerts(created_at);
+CREATE INDEX IF NOT EXISTS idx_campaign_accounts ON campaign_accounts(account_id);
 `;
 
 function init(userDataDir) {
@@ -168,7 +175,49 @@ function init(userDataDir) {
   // co the lam hong CSDL khi mat dien, trong khi do nhanh hon chi khoang 30%.
   // Toc do ghi lay tu viec gom nhieu lenh vao mot giao dich, xem txSync().
   db.exec(SCHEMA);
+  migrate();
   return db;
+}
+
+/**
+ * Cac chien dich tao truoc khi co tinh nang chon nick thi mac dinh dung moi nick.
+ * Chi chay mot lan, danh dau bang mot khoa trong bang settings, de nguoi dung
+ * bo chon het nick cua mot chien dich thi lan sau khong bi them lai.
+ */
+function migrate() {
+  const done = db.get("SELECT value FROM settings WHERE key = 'campaign_accounts_backfilled'");
+  if (done) return;
+
+  const campaigns = db.all("SELECT id FROM campaigns");
+  const accounts = db.all("SELECT id FROM accounts");
+  if (campaigns.length && accounts.length) {
+    db.exec("BEGIN");
+    try {
+      for (const c of campaigns) {
+        const has = db.get(
+          "SELECT 1 AS x FROM campaign_accounts WHERE campaign_id = :cid LIMIT 1",
+          { ":cid": c.id }
+        );
+        if (has) continue;
+        for (const a of accounts) {
+          db.run(
+            "INSERT OR IGNORE INTO campaign_accounts (campaign_id, account_id) VALUES (:c, :a)",
+            { ":c": c.id, ":a": a.id }
+          );
+        }
+      }
+      db.exec("COMMIT");
+    } catch (err) {
+      try {
+        db.exec("ROLLBACK");
+      } catch (_) {
+        /* giao dich co the da dong */
+      }
+      throw err;
+    }
+  }
+
+  db.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('campaign_accounts_backfilled', 'true')");
 }
 
 function close() {
