@@ -139,6 +139,17 @@ function register() {
       if (!event.sender.isDestroyed()) event.sender.send("qr:event", data);
     };
     const id = await zalo.loginWithQR(send);
+
+    // Chien dich chua co nick nao thi khong the chay. Gan nick vua them vao
+    // nhung chien dich do, de nguoi dung khong phai mo tung cai bat bang tay.
+    // Chien dich da chon nick san thi khong dong vao: do la lua chon co y.
+    db.run(
+      `INSERT OR IGNORE INTO campaign_accounts (campaign_id, account_id)
+       SELECT c.id, :aid FROM campaigns c
+       WHERE NOT EXISTS (SELECT 1 FROM campaign_accounts ca WHERE ca.campaign_id = c.id)`,
+      db.params({ aid: id })
+    );
+
     return { accountId: id };
   });
 

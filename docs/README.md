@@ -56,7 +56,9 @@ Tin nhắn thử được lưu vào hộp **Hội thoại**. Nên thử bằng s
 Mỗi chiến dịch có một danh sách nick riêng, đặt ở thẻ **Nick chạy chiến dịch này** trong trang
 chi tiết. Chỉ những nick được bật mới nhận số điện thoại của chiến dịch đó, nên bạn chia được
 nick này chạy nhóm khách A, nick kia chạy nhóm khách B. Chiến dịch tạo mới mặc định dùng mọi nick
-đang bật; nick thêm vào sau không tự tham gia chiến dịch cũ, phải bật tay.
+đang bật; nick thêm vào sau không tự tham gia chiến dịch cũ, phải bật tay. Ngoại lệ duy nhất là
+chiến dịch đang không có nick nào: nick mới đăng nhập sẽ tự vào, vì chiến dịch rỗng thì không chạy
+được nên thêm vào chỉ có lợi.
 
 Khi bỏ một nick khỏi chiến dịch, những số **chưa gửi lời mời** của nick đó được trả về và chia
 lại cho các nick còn lại. Những số **đã gửi lời mời hoặc đã kết bạn thì vẫn do chính nick cũ chăm

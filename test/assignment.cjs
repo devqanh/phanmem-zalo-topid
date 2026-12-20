@@ -128,7 +128,33 @@ app.whenReady().then(async () => {
   check("bao loi dung y", /chua chon nick nao/i.test(start.error || ""), true);
 
   say("");
-  say("=== 7. Xoa nick thi don sach lien ket ===");
+  say("=== 7. Chien dich dang trong thi nick moi tu vao ===");
+  // Giong tinh huong that: co chien dich tu truoc nhung chua dang nhap nick nao.
+  const cEmpty = db.insert("campaigns", {
+    name: "Chien dich chua co nick", status: "draft",
+    friend_msg: "a", followup_msg: "b", followup_media: "[]", direct_msg: "", direct_media: "[]",
+    wait_days: 3, accept_delay_min: 5, min_delay: 30, max_delay: 90, daily_quota: 80,
+    work_start: 8, work_end: 21, recall_before_direct: 1, max_attempts: 3, retry_base_min: 10,
+    created_at: now, updated_at: now,
+  });
+  check("ban dau chua co nick nao",
+    Number(db.get("SELECT COUNT(*) AS c FROM campaign_accounts WHERE campaign_id=:c", db.params({ c: cEmpty })).c), 0);
+
+  // Mo phong dung cau lenh ma handler dang nhap QR chay sau khi them nick.
+  const E = mkAcc("Nick E moi", "online");
+  db.run(
+    `INSERT OR IGNORE INTO campaign_accounts (campaign_id, account_id)
+     SELECT c.id, :aid FROM campaigns c
+     WHERE NOT EXISTS (SELECT 1 FROM campaign_accounts ca WHERE ca.campaign_id = c.id)`,
+    db.params({ aid: E })
+  );
+  check("nick moi vao chien dich dang trong",
+    db.all("SELECT account_id FROM campaign_accounts WHERE campaign_id=:c", db.params({ c: cEmpty })).map((r) => Number(r.account_id)), [E]);
+  check("khong dong vao chien dich da chon nick",
+    db.all("SELECT account_id FROM campaign_accounts WHERE campaign_id=:c", db.params({ c: c2 })).map((r) => Number(r.account_id)), [C]);
+
+  say("");
+  say("=== 8. Xoa nick thi don sach lien ket ===");
   await api(`window.api.campaigns.setAccounts(${c2}, [${C}])`);
   await api(`window.api.accounts.remove(${C})`);
   check(
