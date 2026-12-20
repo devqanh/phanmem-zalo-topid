@@ -35,6 +35,26 @@ function getState() {
   return { ...state };
 }
 
+/**
+ * electron-updater nem ra nguyen khoi HTTP header dai hang nghin ky tu.
+ * Doi thanh mot cau nguoi dung doc duoc, giu lai dong dau de con doi chieu.
+ */
+function friendlyError(err) {
+  const raw = String((err && err.message) || err || "");
+  const first = raw.split("\n")[0].trim();
+
+  if (/cannot find latest\.yml|latest\.yml.*404/i.test(raw)) {
+    return "Bản phát hành mới nhất trên GitHub chưa có đủ tệp cập nhật. Hãy thử lại sau ít phút, hoặc tải bản mới thủ công từ trang phát hành.";
+  }
+  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::|getaddrinfo|socket hang up/i.test(raw)) {
+    return "Không kết nối được tới GitHub để kiểm tra bản mới. Hãy kiểm tra mạng rồi thử lại.";
+  }
+  if (/404/.test(first)) {
+    return "Chưa tìm thấy bản phát hành nào trên GitHub.";
+  }
+  return first.length > 220 ? first.slice(0, 220) + "…" : first || "Lỗi không xác định.";
+}
+
 function wire() {
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
@@ -72,9 +92,8 @@ function wire() {
   });
 
   autoUpdater.on("error", (err) => {
-    const message = (err && err.message) || String(err);
-    emit({ stage: "error", error: message });
-    logger.error("update", `Loi kiem tra cap nhat: ${message}`);
+    emit({ stage: "error", error: friendlyError(err) });
+    logger.error("update", `Loi kiem tra cap nhat: ${String((err && err.message) || err).split("\n")[0]}`);
   });
 }
 
@@ -87,9 +106,8 @@ async function check(silent) {
   try {
     await autoUpdater.checkForUpdates();
   } catch (err) {
-    const message = (err && err.message) || String(err);
-    emit({ stage: "error", error: message });
-    if (!silent) logger.error("update", message);
+    emit({ stage: "error", error: friendlyError(err) });
+    if (!silent) logger.error("update", friendlyError(err));
   }
   return getState();
 }
@@ -100,7 +118,7 @@ async function download() {
   try {
     await autoUpdater.downloadUpdate();
   } catch (err) {
-    emit({ stage: "error", error: (err && err.message) || String(err) });
+    emit({ stage: "error", error: friendlyError(err) });
   }
   return getState();
 }

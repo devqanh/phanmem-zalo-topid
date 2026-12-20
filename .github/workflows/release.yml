@@ -3,6 +3,10 @@ name: Build va phat hanh ban cai
 # Day code len nhanh main la tu dong dong goi va phat hanh mot GitHub Release.
 # Cac may da cai phan mem se thay thong bao cap nhat trong vong vai gio,
 # hoac ngay lap tuc neu nguoi dung bam "Kiem tra cap nhat" o trang Cai dat.
+#
+# Dong goi va tai len duoc tach lam hai buoc rieng. Truoc day electron-builder
+# vua dong goi vua tu tai len, khi tai len hong thi van tao ra mot ban phat hanh
+# rong khong co latest.yml, khien moi may da cai bao loi kiem tra cap nhat.
 on:
   push:
     branches: [main]
@@ -37,11 +41,33 @@ jobs:
         shell: bash
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
-      - name: Dong goi va phat hanh
-        run: npx electron-builder --win --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Dong goi
+        run: npx electron-builder --win --publish never
+
+      - name: Kiem tra san pham truoc khi phat hanh
+        shell: bash
+        run: |
+          ls -la release/
+          setup="release/zalo-ketban-${{ steps.ver.outputs.version }}-setup.exe"
+          test -f "release/latest.yml" || { echo "::error::Thieu release/latest.yml, khong phat hanh"; exit 1; }
+          test -f "$setup"             || { echo "::error::Thieu $setup, khong phat hanh"; exit 1; }
+          grep -q "version: ${{ steps.ver.outputs.version }}" release/latest.yml \
+            || { echo "::error::latest.yml khong khop phien ban"; exit 1; }
+          echo "Da co du file de phat hanh."
+
+      - name: Phat hanh
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: v${{ steps.ver.outputs.version }}
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
+          files: |
+            release/zalo-ketban-${{ steps.ver.outputs.version }}-setup.exe
+            release/zalo-ketban-${{ steps.ver.outputs.version }}-setup.exe.blockmap
+            release/latest.yml
 
       - name: Tom tat
         shell: bash
-        run: echo "Da phat hanh ban v${{ steps.ver.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Da phat hanh v${{ steps.ver.outputs.version }} kem latest.yml" >> "$GITHUB_STEP_SUMMARY"

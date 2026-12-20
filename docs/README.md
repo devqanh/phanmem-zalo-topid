@@ -114,6 +114,10 @@ git add -A && git commit -m "feat: mo ta thay doi" && git push
 GitHub Actions sẽ tự đóng gói bản cài Windows và phát hành thành một GitHub Release mang tên
 `v<phiên bản>`. Mọi máy đã cài sẽ thấy thông báo cập nhật sau đó.
 
+Quy trình tách đóng gói và tải lên thành hai bước, và kiểm tra `latest.yml` cùng tệp cài đặt có
+mặt trước khi phát hành. Thiếu một trong hai thì workflow dừng và không tạo bản phát hành, vì một
+bản phát hành rỗng sẽ làm mọi máy đã cài báo lỗi khi kiểm tra cập nhật.
+
 Lưu ý quan trọng: **phải tăng số phiên bản trong `package.json`**, vì ứng dụng so sánh phiên bản
 để biết có bản mới hay không. Đẩy code mà giữ nguyên số phiên bản thì máy người dùng không báo gì.
 
