@@ -262,48 +262,63 @@ function register() {
     return { rows, total: Number(total.c), stats: campaignStats(id) };
   });
 
-  handle("campaigns:addTargets", ({ id, rows }) => {
+  handle("campaigns:addTargets", async ({ id, rows }, event) => {
     const now = Date.now();
-    let added = 0;
-    let duplicated = 0;
-    for (const row of rows) {
-      const exists = db.get(
-        "SELECT id FROM targets WHERE campaign_id = :cid AND phone = :phone",
-        db.params({ cid: id, phone: row.phone })
+    const CHUNK = 400;
+    const total = rows.length;
+
+    const countTargets = () =>
+      Number(
+        db.get("SELECT COUNT(*) AS c FROM targets WHERE campaign_id = :cid", db.params({ cid: id })).c
       );
-      if (exists) {
-        duplicated += 1;
-        continue;
+    const before = countTargets();
+
+    const report = (done) => {
+      if (event && !event.sender.isDestroyed()) {
+        event.sender.send("import:progress", { done, total });
       }
-      db.run(
-        `INSERT INTO contacts (phone, name, note, source, created_at)
-         VALUES (:phone, :name, :note, :source, :ts)
-         ON CONFLICT(phone) DO UPDATE SET
-           name = COALESCE(NULLIF(:name, ''), contacts.name)`,
-        db.params({
-          phone: row.phone,
-          name: row.name || "",
-          note: row.note || "",
-          source: row.source || "import",
-          ts: now,
-        })
-      );
-      db.insert("targets", {
-        campaign_id: id,
-        phone: row.phone,
-        name: row.name || "",
-        note: row.note || "",
-        account_id: null,
-        state: "pending",
-        attempts: 0,
-        next_attempt_at: 0,
-        created_at: now,
-        updated_at: now,
-      });
-      added += 1;
-    }
+    };
+
+    // Mot giao dich duy nhat: 2000 so chay trong duoi mot giay thay vi hang phut.
+    await db.tx(async () => {
+      for (let i = 0; i < total; i += CHUNK) {
+        const chunk = rows.slice(i, i + CHUNK);
+        for (const row of chunk) {
+          db.run(
+            `INSERT INTO contacts (phone, name, note, source, created_at)
+             VALUES (:phone, :name, :note, :source, :ts)
+             ON CONFLICT(phone) DO UPDATE SET
+               name = COALESCE(NULLIF(:name, ''), contacts.name)`,
+            db.params({
+              phone: row.phone,
+              name: row.name || "",
+              note: row.note || "",
+              source: row.source || "import",
+              ts: now,
+            })
+          );
+          db.run(
+            `INSERT OR IGNORE INTO targets
+               (campaign_id, phone, name, note, account_id, state, attempts, next_attempt_at, created_at, updated_at)
+             VALUES (:cid, :phone, :name, :note, NULL, 'pending', 0, 0, :ts, :ts)`,
+            db.params({
+              cid: id,
+              phone: row.phone,
+              name: row.name || "",
+              note: row.note || "",
+              ts: now,
+            })
+          );
+        }
+        report(Math.min(i + CHUNK, total));
+        // Nhuong vong lap de tien trinh chinh khong bi dong bang.
+        await new Promise((r) => setImmediate(r));
+      }
+    });
+
+    const added = countTargets() - before;
     scheduler.assignTargets(id);
-    return { added, duplicated };
+    return { added, duplicated: total - added };
   });
 
   handle("campaigns:removeTarget", ({ targetId }) => {
@@ -326,7 +341,7 @@ function register() {
   });
 
   // ---------- Hang doi chung ----------
-  handle("queue:list", ({ state = "active", limit = 300 } = {}) => {
+  handle("queue:list", ({ state = "active", limit = 50, offset = 0 } = {}) => {
     const groups = {
       active: ["pending", "invited", "accepted"],
       waiting: ["invited"],
@@ -349,8 +364,8 @@ function register() {
          CASE t.state WHEN 'accepted' THEN 0 WHEN 'invited' THEN 1 ELSE 2 END,
          COALESCE(t.next_attempt_at, 0) ASC,
          t.id ASC
-       LIMIT :limit`,
-      db.params({ limit })
+       LIMIT :limit OFFSET :offset`,
+      db.params({ limit, offset })
     );
     const counts = db.get(`
       SELECT

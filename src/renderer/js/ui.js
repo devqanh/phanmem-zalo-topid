@@ -185,6 +185,56 @@
     return String(p || "").split(/[\\/]/).pop();
   }
 
+  /**
+   * Ve thanh phan trang. opts: {page, pageSize, total, onChange(page), onSize(size)}
+   * Tra ve HTML; goi bindPager(root, opts) de gan su kien.
+   */
+  function pager(opts) {
+    const pages = Math.max(1, Math.ceil(opts.total / opts.pageSize));
+    const page = Math.min(Math.max(1, opts.page), pages);
+    const from = opts.total ? (page - 1) * opts.pageSize + 1 : 0;
+    const to = Math.min(page * opts.pageSize, opts.total);
+
+    const nums = [];
+    const add = (n) => nums.push(n);
+    if (pages <= 7) {
+      for (let i = 1; i <= pages; i++) add(i);
+    } else {
+      add(1);
+      if (page > 3) add("gap");
+      for (let i = Math.max(2, page - 1); i <= Math.min(pages - 1, page + 1); i++) add(i);
+      if (page < pages - 2) add("gap");
+      add(pages);
+    }
+
+    return `<div class="pager">
+      <span class="pager-info">Hiển thị <b>${from}–${to}</b> trong <b>${opts.total}</b> dòng</span>
+      <span class="spacer"></span>
+      <select class="input" data-pg="size">
+        ${[25, 50, 100, 200].map((n) => `<option value="${n}" ${n === opts.pageSize ? "selected" : ""}>${n} dòng/trang</option>`).join("")}
+      </select>
+      <div class="pager-pages">
+        <button data-pg="prev" ${page <= 1 ? "disabled" : ""}>‹</button>
+        ${nums.map((n) => (n === "gap" ? '<span class="gap">…</span>' : `<button data-pg="go" data-page="${n}" class="${n === page ? "active" : ""}">${n}</button>`)).join("")}
+        <button data-pg="next" ${page >= pages ? "disabled" : ""}>›</button>
+      </div>
+    </div>`;
+  }
+
+  function bindPager(root, opts) {
+    const pages = Math.max(1, Math.ceil(opts.total / opts.pageSize));
+    const page = Math.min(Math.max(1, opts.page), pages);
+    root.querySelectorAll('[data-pg="go"]').forEach((b) => {
+      b.onclick = () => opts.onChange(Number(b.dataset.page));
+    });
+    const prev = root.querySelector('[data-pg="prev"]');
+    if (prev) prev.onclick = () => opts.onChange(page - 1);
+    const next = root.querySelector('[data-pg="next"]');
+    if (next) next.onclick = () => opts.onChange(page + 1);
+    const size = root.querySelector('[data-pg="size"]');
+    if (size) size.onchange = (e) => opts.onSize(Number(e.target.value));
+  }
+
   function empty(iconName, title, text, actionHtml) {
     return `<div class="empty">${icon(iconName, 46)}<h4>${esc(title)}</h4><p>${esc(text)}</p>${actionHtml ? `<div class="mt-16">${actionHtml}</div>` : ""}</div>`;
   }
@@ -214,6 +264,8 @@
     avatar,
     fileName,
     empty,
+    pager,
+    bindPager,
     call,
   };
 })();

@@ -202,10 +202,27 @@ function update(table, id, data) {
   db.run(sql, params);
 }
 
+/** Chay nhieu lenh ghi trong mot giao dich. Nhanh hon han vi SQLite chi ghi dia mot lan. */
+async function tx(fn) {
+  db.exec("BEGIN");
+  try {
+    const result = await fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (err) {
+    try {
+      db.exec("ROLLBACK");
+    } catch (_) {
+      /* giao dich co the da dong */
+    }
+    throw err;
+  }
+}
+
 function params(obj) {
   const out = {};
   for (const k of Object.keys(obj)) out[":" + k] = obj[k];
   return out;
 }
 
-module.exports = { init, close, run, all, get, insert, update, params };
+module.exports = { init, close, run, all, get, insert, update, params, tx };

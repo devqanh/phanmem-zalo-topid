@@ -132,6 +132,15 @@ Hỗ trợ file `.xlsx` và dán trực tiếp. Khi đọc Excel, ứng dụng t
 ghi chú cũng được nhận tự động. Số được chuẩn hoá về dạng `0xxxxxxxxx`, chấp nhận cả `+84`, `84`
 và các dấu phân cách như khoảng trắng hoặc dấu chấm.
 
+## Danh sách lớn
+
+Danh sách số điện thoại và hàng đợi đều phân trang, mặc định 50 dòng mỗi trang và cho chọn tới
+200. Bộ lọc trạng thái cùng ô tìm kiếm chạy trên toàn bộ danh sách chứ không chỉ trang đang xem.
+
+Việc nhập danh sách và chia số cho các nick đều gộp vào một giao dịch SQLite duy nhất, nên nhập
+hai nghìn số mất khoảng một phần tư giây thay vì vài phút. Trong lúc nhập có thanh tiến độ, và
+số nào đã có trong chiến dịch sẽ được bỏ qua chứ không tạo trùng.
+
 ## Hội thoại
 
 Mọi tin nhắn hệ thống gửi đi và mọi tin khách trả lời đều được lưu lại. Trang **Hội thoại** hiển

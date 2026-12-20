@@ -232,11 +232,11 @@
     const meta = STATE_META[t.state] || STATE_META.pending;
     return `<tr>
       <td class="num mono">${U.esc(t.phone)}</td>
-      <td class="nowrap">${U.esc(t.name || t.display_name || "—")}</td>
-      <td>${U.esc(t.account_name || "Chưa phân bổ")}</td>
+      <td class="ellipsis" title="${U.esc(t.name || t.display_name || "")}">${U.esc(t.name || t.display_name || "—")}</td>
+      <td class="nowrap">${U.esc(t.account_name || "Chưa phân bổ")}</td>
       <td><span class="pill ${meta.tone} sm"><span class="dot"></span>${meta.label}</span></td>
       <td class="small muted nowrap">${t.invited_at ? U.fmtDateTime(t.invited_at) : "—"}</td>
-      <td class="small muted">${U.esc(t.last_error || "")}</td>
+      <td class="small muted ellipsis" title="${U.esc(t.last_error || "")}">${U.esc(t.last_error || "")}</td>
       <td><div class="table-actions">
         ${["failed", "no_zalo"].includes(t.state) ? `<button class="btn sm" data-retry="${t.id}">${U.icon("refresh", 15)}</button>` : ""}
         <button class="btn sm danger" data-del="${t.id}">${U.icon("trash", 15)}</button>
@@ -288,15 +288,35 @@
           if (res) showResult(res, null);
         };
 
-        root.querySelector('[data-x="no"]').onclick = close;
-        root.querySelector('[data-x="yes"]').onclick = async () => {
+        const cancelBtn = root.querySelector('[data-x="no"]');
+        const addBtn = root.querySelector('[data-x="yes"]');
+        cancelBtn.onclick = close;
+
+        addBtn.onclick = async () => {
           if (!rows.length) return U.toast("Chưa có số nào", "Hãy chọn file Excel hoặc dán danh sách trước.", "amber");
+
+          addBtn.disabled = true;
+          cancelBtn.disabled = true;
+          addBtn.innerHTML = '<span class="spinner"></span> Đang thêm…';
+          result.innerHTML = `<div class="muted">Đang thêm <b>${rows.length}</b> số vào chiến dịch…</div>
+            <div class="progress mt-16"><i class="active" id="impBar" style="width:0%"></i></div>`;
+
+          const off = window.api.on("import:progress", (p) => {
+            const bar = root.querySelector("#impBar");
+            if (bar) bar.style.width = Math.round((p.done / p.total) * 100) + "%";
+            addBtn.innerHTML = `<span class="spinner"></span> ${p.done}/${p.total}`;
+          });
+
           const res = await U.call(window.api.campaigns.addTargets(campaignId, rows), "Không thêm được");
+          off();
           close();
+
           if (res) {
             U.toast(
               `Đã thêm ${res.added} số`,
-              res.duplicated ? `${res.duplicated} số đã có sẵn nên được bỏ qua.` : "Danh sách đã được chia đều cho các nick.",
+              res.duplicated
+                ? `${res.duplicated} số đã có sẵn trong chiến dịch nên được bỏ qua.`
+                : "Danh sách đã được chia đều cho các nick.",
               "green"
             );
             reload();
@@ -311,7 +331,7 @@
     if (!c) return ctx.go("campaigns");
 
     const media = { followup: parseList(c.followup_media), direct: parseList(c.direct_media) };
-    const filter = { state: "all", search: "" };
+    const filter = { state: "all", search: "", page: 1, pageSize: 50 };
     const meta = STATUS_META[c.status] || STATUS_META.draft;
     const s = c.stats;
 
@@ -377,15 +397,45 @@
 
     async function loadTargets() {
       const res = await U.call(
-        window.api.campaigns.targets({ id, state: filter.state, search: filter.search, limit: 300 })
+        window.api.campaigns.targets({
+          id,
+          state: filter.state,
+          search: filter.search,
+          limit: filter.pageSize,
+          offset: (filter.page - 1) * filter.pageSize,
+        })
       );
       if (!res) return;
-      $("#tCount").textContent = `${res.rows.length}/${res.total} số`;
+
+      // Xoa bot trang thua khi bo loc lam danh sach ngan lai.
+      const pages = Math.max(1, Math.ceil(res.total / filter.pageSize));
+      if (filter.page > pages) {
+        filter.page = pages;
+        return loadTargets();
+      }
+
+      $("#tCount").textContent = `${res.total} số`;
       $("#targets").innerHTML = res.rows.length
         ? `<div class="table-wrap"><table>
-            <thead><tr><th>Số điện thoại</th><th>Tên</th><th>Nick phụ trách</th><th>Trạng thái</th><th>Gửi lời mời lúc</th><th>Ghi chú lỗi</th><th></th></tr></thead>
-            <tbody>${res.rows.map(targetRow).join("")}</tbody></table></div>`
+            <thead><tr><th>Số điện thoại</th><th>Tên</th><th>Nick phụ trách</th><th>Trạng thái</th><th>Gửi lời mời</th><th>Lỗi</th><th></th></tr></thead>
+            <tbody>${res.rows.map(targetRow).join("")}</tbody></table></div>
+           ${U.pager({ page: filter.page, pageSize: filter.pageSize, total: res.total })}`
         : U.empty("sheet", "Chưa có số nào", "Bấm “Thêm số điện thoại” để nhập từ Excel hoặc dán danh sách.");
+
+      U.bindPager($("#targets"), {
+        page: filter.page,
+        pageSize: filter.pageSize,
+        total: res.total,
+        onChange: (p) => {
+          filter.page = p;
+          loadTargets();
+        },
+        onSize: (n) => {
+          filter.pageSize = n;
+          filter.page = 1;
+          loadTargets();
+        },
+      });
 
       $("#targets").querySelectorAll("[data-del]").forEach((b) => {
         b.onclick = async () => {
@@ -494,6 +544,7 @@
 
     $("#fState").onchange = (e) => {
       filter.state = e.target.value;
+      filter.page = 1;
       loadTargets();
     };
     let searchTimer = null;
@@ -501,6 +552,7 @@
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => {
         filter.search = e.target.value.trim();
+        filter.page = 1;
         loadTargets();
       }, 280);
     };

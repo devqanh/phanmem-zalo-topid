@@ -64,27 +64,45 @@ function assignTargets(campaignId) {
   if (!pending.length) return 0;
 
   // Bat dau tu nick dang giu it muc tieu nhat de tai duoc can bang.
-  const loads = new Map();
-  for (const acc of accounts) {
-    const row = db.get(
-      "SELECT COUNT(*) AS c FROM targets WHERE campaign_id = :cid AND account_id = :aid",
-      db.params({ cid: campaignId, aid: acc.id })
-    );
-    loads.set(acc.id, Number(row ? row.c : 0));
+  const loads = new Map(accounts.map((a) => [a.id, 0]));
+  for (const row of db.all(
+    `SELECT account_id, COUNT(*) AS c FROM targets
+     WHERE campaign_id = :cid AND account_id IS NOT NULL GROUP BY account_id`,
+    db.params({ cid: campaignId })
+  )) {
+    if (loads.has(row.account_id)) loads.set(row.account_id, Number(row.c));
   }
 
-  for (const target of pending) {
-    let bestId = accounts[0].id;
-    let bestLoad = Infinity;
-    for (const acc of accounts) {
-      const load = loads.get(acc.id);
-      if (load < bestLoad) {
-        bestLoad = load;
-        bestId = acc.id;
+  // Gom tat ca lenh ghi vao mot giao dich: 2000 so mat chua toi mot giay
+  // thay vi hang phut neu ghi dia tung dong mot.
+  const now = Date.now();
+  db.run("BEGIN");
+  try {
+    for (const target of pending) {
+      let bestId = accounts[0].id;
+      let bestLoad = Infinity;
+      for (const acc of accounts) {
+        const load = loads.get(acc.id);
+        if (load < bestLoad) {
+          bestLoad = load;
+          bestId = acc.id;
+        }
       }
+      db.run("UPDATE targets SET account_id = :aid, updated_at = :ts WHERE id = :id", {
+        ":aid": bestId,
+        ":ts": now,
+        ":id": target.id,
+      });
+      loads.set(bestId, bestLoad + 1);
     }
-    db.update("targets", target.id, { account_id: bestId, updated_at: Date.now() });
-    loads.set(bestId, bestLoad + 1);
+    db.run("COMMIT");
+  } catch (err) {
+    try {
+      db.run("ROLLBACK");
+    } catch (_) {
+      /* giao dich co the da dong */
+    }
+    throw err;
   }
   logger.info("engine", `Da phan bo ${pending.length} so dien thoai cho ${accounts.length} nick`);
   return pending.length;

@@ -11,6 +11,7 @@ const EVENTS = [
   "messages:new",
   "update:status",
   "test:progress",
+  "import:progress",
 ];
 
 const invoke = (channel, payload) => ipcRenderer.invoke(channel, payload);
