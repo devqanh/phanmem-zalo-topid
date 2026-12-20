@@ -1,6 +1,6 @@
 {
   "name": "zalo-ketban",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Cong cu ket ban Zalo tu dong theo danh sach so dien thoai, phan bo nhieu tai khoan",
   "main": "src/main/index.js",
   "author": "devqanh",
@@ -13,6 +13,7 @@
     "start": "electron .",
     "dev": "electron . --dev",
     "build": "electron-builder --win --publish never",
+    "icon": "electron build/make-icon.cjs",
     "test": "npm run test:perf && npm run test:engine && npm run test:concurrency && npm run test:layout",
     "test:perf": "electron test/perf.cjs",
     "test:engine": "electron test/engine.cjs",
@@ -51,6 +52,7 @@
       }
     ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -68,6 +70,9 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Zalo Ket Ban",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
       "deleteAppDataOnUninstall": false
     }
   }

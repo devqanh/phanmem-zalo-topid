@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <!-- Dung userSpaceOnUse de dau cong an khop mau voi nen phia sau -->
+    <linearGradient id="g" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4338EC"/>
+      <stop offset="0.55" stop-color="#3356E0"/>
+      <stop offset="1" stop-color="#2F7AE2"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="256" height="256" rx="58" fill="url(#g)"/>
+  <rect width="256" height="256" rx="58" fill="url(#sheen)"/>
+
+  <!-- Bong bong tin nhan -->
+  <path fill="#ffffff"
+        d="M62 54h132a26 26 0 0 1 26 26v70a26 26 0 0 1-26 26h-66l-42 32a5 5 0 0 1-8-4v-28h-16a26 26 0 0 1-26-26V80a26 26 0 0 1 26-26z"/>
+
+  <!-- Dau cong ket ban, to bang gradient nen nen trong nhu duoc khoet thung -->
+  <path fill="url(#g)"
+        d="M116 84h24v20h20v24h-20v20h-24v-20H96v-24h20z"/>
+</svg>

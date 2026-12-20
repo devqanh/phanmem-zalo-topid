@@ -10,3 +10,4 @@ Thumbs.db
 *.db
 *.db-wal
 *.db-shm
+build/icon-*.png

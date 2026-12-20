@@ -1,6 +1,7 @@
 "use strict";
 
 const path = require("path");
+const fs = require("fs");
 const { app, BrowserWindow, shell } = require("electron");
 
 const db = require("./db");
@@ -19,6 +20,12 @@ function broadcast(channel, payload) {
   }
 }
 
+/** Duong dan icon khi chay tu ma nguon. Ban dong goi lay icon tu chinh tep exe. */
+function devIcon() {
+  const p = path.join(__dirname, "..", "..", "build", "icon.ico");
+  return fs.existsSync(p) ? p : undefined;
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1320,
@@ -27,6 +34,7 @@ function createWindow() {
     minHeight: 700,
     backgroundColor: "#f4f6fb",
     title: "Zalo Kết Bạn",
+    icon: devIcon(),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -47,6 +55,10 @@ function createWindow() {
     return { action: "deny" };
   });
 }
+
+// Windows chi gan dung icon va cho ghim len thanh tac vu khi ung dung khai bao
+// App User Model ID, neu khong no coi day la mot tien trinh Electron chung chung.
+app.setAppUserModelId("vn.ctdo.zaloketban");
 
 app.whenReady().then(async () => {
   db.init(app.getPath("userData"));

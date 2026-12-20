@@ -123,6 +123,22 @@ Lưu ý quan trọng: **phải tăng số phiên bản trong `package.json`**, v
 
 Muốn đóng gói thủ công trên máy mình, chạy `npm run build`; bản cài nằm trong thư mục `dist/`.
 
+## Biểu tượng ứng dụng
+
+Biểu tượng được vẽ bằng SVG tại `build/icon.svg`: nền bo tròn chuyển sắc chàm sang lam giống
+thanh bên, bên trên là bong bóng tin nhắn trắng với dấu cộng mang nghĩa kết bạn.
+
+```bash
+npm run icon      # vẽ lại icon.ico và icon.png từ icon.svg
+```
+
+Lệnh này vẽ SVG một lần ở 512 điểm ảnh rồi thu nhỏ thành bảy kích thước từ 16 tới 256 và đóng
+thành một tệp `.ico` duy nhất, nên biểu tượng sắc nét ở cả thanh tiêu đề lẫn thanh tác vụ. Sửa
+`icon.svg` xong nhớ chạy lại lệnh này rồi đóng gói lại.
+
+Ứng dụng cũng khai báo App User Model ID. Thiếu khai báo này Windows coi cửa sổ là một tiến trình
+Electron chung chung, hiển thị sai biểu tượng trên thanh tác vụ và không cho ghim.
+
 ## Kiểm thử
 
 ```bash
