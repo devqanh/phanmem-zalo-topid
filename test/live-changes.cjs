@@ -232,6 +232,35 @@ app.whenReady().then(async () => {
     r({ msgType: "webchat", content: "send Bubble Message" }), "send Bubble Message");
 
   say("");
+  say("=== 13. Zalo bao ma 216 user khong hop le ===");
+  db.update("campaigns", cid, { status: "running", wait_days: 3, updated_at: Date.now() });
+  db.update("accounts", acc, { cooldown_until: 0, next_action_at: 0, status: "online" });
+  addTargets(2, "0999");
+  const bad = db.get("SELECT * FROM targets WHERE phone = '09991000000'", {});
+  scheduler.assignTargets(cid);
+  db.run("UPDATE targets SET state = 'done' WHERE state = 'pending' AND id <> :id", { ":id": bad.id });
+  const realInvite = fakeApi.sendFriendRequest;
+  fakeApi.sendFriendRequest = async () => {
+    const e = new Error("User kh\u00f4ng h\u1ee3p l\u1ec7");
+    e.code = 216;
+    throw e;
+  };
+  const before216 = Date.now();
+  await step(1);
+  fakeApi.sendFriendRequest = realInvite;
+  const accAfter = db.get("SELECT * FROM accounts WHERE id = :id", { ":id": acc });
+  const badAfter = db.get("SELECT * FROM targets WHERE id = :id", { ":id": bad.id });
+  check("phan loai dung la khong tim thay", zalo.classifyError({ code: 216, message: "User khong hop le" }), "not_found");
+  check("nick khong bi tam nghi 45 phut", Number(accAfter.cooldown_until) || 0, 0);
+  check("nick chi cho khoang 1 phut", Number(accAfter.next_action_at) - before216 <= 65000, true);
+  check("so do duoc danh dau khong co Zalo", badAfter.state, "no_zalo");
+  check("khong ton luot thu lai", Number(badAfter.attempts), 0);
+  db.run("UPDATE targets SET state = 'pending' WHERE state = 'done'", {});
+  const nInv216 = sent.invites.length;
+  await step(1);
+  check("chien dich chay tiep ngay sau do", sent.invites.length > nInv216, true);
+
+  say("");
   say(failed ? `KET LUAN: HONG ${failed} muc.` : "KET LUAN: moi thay doi deu duoc nhan ngay, khong can khoi dong lai.");
   try { db.close(); } catch (_) {}
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) {}

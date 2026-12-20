@@ -111,6 +111,9 @@ cho nhiều chiến dịch vẫn chỉ gửi tối đa bằng hạn mức của 
 - **Khung giờ chạy.** Ngoài khung giờ đã đặt, bộ lập lịch đứng yên.
 - **Tự lùi khi lỗi.** Gửi lỗi thì chờ rồi thử lại, mỗi lần sau chờ gấp đôi lần trước. Riêng lỗi
   bị Zalo giới hạn thì cho cả nick nghỉ 45 phút và hiện cảnh báo.
+- **Phân biệt lỗi của nick và lỗi của số.** Zalo trả về mã 216 *User không hợp lệ* khi số đó
+  không có tài khoản Zalo, không phải khi nick bị hạn chế. Gặp mã này, hệ thống đánh dấu số
+  đó là `no_zalo` (không thử lại nữa vì có thử cũng vậy), cho nick nghỉ đúng 1 phút rồi chạy tiếp.
 
 ## Cấu trúc mã nguồn
 

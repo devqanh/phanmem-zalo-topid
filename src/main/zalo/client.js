@@ -100,13 +100,15 @@ function classifyError(err) {
   const msg = String((err && err.message) || err || "").toLowerCase();
   const code = err && typeof err.code === "number" ? err.code : null;
 
-  if (code === 216 || code === 102 || /spam|too many|rate|limit|qu[aá] nhi[eề]u|v[uư][oơ]t/.test(msg)) {
+  if (code === 102 || /spam|too many|rate|limit|qu[aá] nhi[eề]u|v[uư][oơ]t/.test(msg)) {
     return "rate_limit";
   }
   if (code === 101 || code === 110 || /login|session|expired|unauthor|dang nhap|token/.test(msg)) {
     return "auth";
   }
-  if (/not found|khong tim thay|no user|invalid phone|user not exist/.test(msg)) {
+  // Ma 216 "User khong hop le" nghia la so nay khong co tai khoan Zalo hoac uid
+  // da doi, khong phai nick bi gioi han thao tac.
+  if (code === 216 || /not found|khong tim thay|no user|invalid phone|user not exist|kh[oô]ng h[oợ]p l[eệ]/.test(msg)) {
     return "not_found";
   }
   if (/privacy|block|chan|khong cho phep|permission|not allowed/.test(msg)) {

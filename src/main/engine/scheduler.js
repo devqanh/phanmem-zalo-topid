@@ -9,6 +9,8 @@ const TICK_MS = 10000;
 const ACCEPT_CHECK_MS = 120000;
 const ACCEPT_CHECK_BATCH = 15;
 const RATE_LIMIT_COOLDOWN_MS = 45 * 60 * 1000;
+// So khong co Zalo thi chi la van de cua so do, nick nghi ngan roi chay tiep.
+const NOT_FOUND_PAUSE_MS = 60 * 1000;
 
 let tickTimer = null;
 let acceptTimer = null;
@@ -114,6 +116,24 @@ function backoffMs(campaign, attempts) {
 function failTarget(target, campaign, err, kindOverride) {
   const kind = kindOverride || zalo.classifyError(err);
   const text = zalo.errorText(err);
+
+  // Zalo bao so nay khong hop le: thu lai bao nhieu lan cung the, danh dau luon.
+  if (kind === "not_found") {
+    db.update("targets", target.id, {
+      state: "no_zalo",
+      last_error: text,
+      next_attempt_at: 0,
+      updated_at: Date.now(),
+    });
+    alert(
+      "warn",
+      `${target.phone} khong co Zalo`,
+      `Zalo tra ve: ${text}. Bo qua so nay va chay tiep.`,
+      { campaignId: campaign.id, targetId: target.id, accountId: target.account_id }
+    );
+    return kind;
+  }
+
   const attempts = target.attempts + 1;
   const giveUp = attempts >= (campaign.max_attempts || 3);
 
@@ -402,6 +422,8 @@ async function runAccountStep(campaign, account, opts) {
         "Hay vao muc Tai khoan va quet lai ma QR de tiep tuc chay.",
         { accountId: account.id }
       );
+    } else if (kind === "not_found") {
+      db.update("accounts", account.id, { next_action_at: Date.now() + NOT_FOUND_PAUSE_MS });
     } else if (kind === "network") {
       db.update("accounts", account.id, { next_action_at: Date.now() + 5 * 60 * 1000 });
     } else {
