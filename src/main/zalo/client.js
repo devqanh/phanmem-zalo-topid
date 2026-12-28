@@ -94,24 +94,46 @@ function newZalo() {
 
 /**
  * Phan loai loi de scheduler quyet dinh cho bao lau, co canh bao hay khong.
- * Tra ve: rate_limit | auth | not_found | privacy | network | unknown
+ * Tra ve: list_full | rate_limit | auth | not_found | privacy | network | unknown
+ *
+ * Zalo tra loi bang tieng Viet CO DAU, nen moi mau chu o day deu phai co dau.
+ * Cac ma so la can cu chac chan nhat, cau chu chi la luoi do phong khi Zalo
+ * doi loi nhan hoac khong kem ma.
  */
 function classifyError(err) {
   const msg = String((err && err.message) || err || "").toLowerCase();
   const code = err && typeof err.code === "number" ? err.code : null;
 
-  if (code === 102 || /spam|too many|rate|limit|qu[aá] nhi[eề]u|v[uư][oơ]t/.test(msg)) {
+  // Danh sach loi moi dang treo cua nick da day. Khong phai loi cua so dien
+  // thoai, cung khong phai bi phat: chi can thu hoi bot loi moi cu la gui tiep.
+  if (code === 223 || /danh sách yêu cầu kết bạn đã đầy|friend request list is full/.test(msg)) {
+    return "list_full";
+  }
+  if (
+    code === 102 ||
+    /spam|too many|rate|limit|quá nhiều|vượt quá|qu[aá] nhi[eề]u/.test(msg)
+  ) {
     return "rate_limit";
   }
-  if (code === 101 || code === 110 || /login|session|expired|unauthor|dang nhap|token/.test(msg)) {
+  if (code === 101 || code === 110 || /login|session|expired|unauthor|đăng nhập|token/.test(msg)) {
     return "auth";
   }
-  // Ma 216 "User khong hop le" nghia la so nay khong co tai khoan Zalo hoac uid
-  // da doi, khong phai nick bi gioi han thao tac.
-  if (code === 216 || /not found|khong tim thay|no user|invalid phone|user not exist|kh[oô]ng h[oợ]p l[eệ]/.test(msg)) {
+  // Ma 216 "User khong hop le" va 212 "Khong tim thay" deu nghia la so nay
+  // khong co tai khoan Zalo hoac uid da doi.
+  if (
+    code === 216 ||
+    code === 212 ||
+    /not found|no user|invalid phone|user not exist|không tìm thấy|không hợp lệ/.test(msg)
+  ) {
     return "not_found";
   }
-  if (/privacy|block|chan|khong cho phep|permission|not allowed/.test(msg)) {
+  // Nguoi nhan chan ket ban hoac chan tin nhan tu nguoi la, hoac tai khoan ho
+  // da bi Zalo khoa. Gui lai bao nhieu lan cung khong qua duoc.
+  if (
+    code === 251 ||
+    code === 126 ||
+    /privacy|block|permission|not allowed|chặn|không cho phép|không thể nhận|vi phạm chính sách/.test(msg)
+  ) {
     return "privacy";
   }
   if (/timeout|network|econn|socket|fetch failed|enotfound|getaddrinfo/.test(msg)) {

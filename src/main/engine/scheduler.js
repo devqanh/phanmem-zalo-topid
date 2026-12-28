@@ -11,6 +11,8 @@ const ACCEPT_CHECK_BATCH = 15;
 const RATE_LIMIT_COOLDOWN_MS = 45 * 60 * 1000;
 // So khong co Zalo thi chi la van de cua so do, nick nghi ngan roi chay tiep.
 const NOT_FOUND_PAUSE_MS = 60 * 1000;
+// Danh sach loi moi day thi ngung gui loi moi; thu hoi duoc cho nao la mo lai ngay.
+const INVITE_BLOCK_MS = 30 * 60 * 1000;
 
 let tickTimer = null;
 let acceptTimer = null;
@@ -178,6 +180,32 @@ function coolDownAccount(accountId, reason) {
   );
 }
 
+/**
+ * Nick het cho gui loi moi. Giu nguyen so dien thoai trong hang doi, chi ngung
+ * gui loi moi; cac viec khac (thu hoi, nhan tin, tra loi khach) van chay binh thuong.
+ */
+function blockInvites(account, target, err) {
+  const now = Date.now();
+  const text = zalo.errorText(err);
+  const wasBlocked = Number(account.invite_block_until || 0) > now;
+
+  db.update("targets", target.id, { next_attempt_at: 0, last_error: text, updated_at: now });
+  db.run(
+    "UPDATE accounts SET invite_block_until = :u, next_action_at = :n WHERE id = :id",
+    { ":u": now + INVITE_BLOCK_MS, ":n": now + 30 * 1000, ":id": account.id }
+  );
+
+  if (!wasBlocked) {
+    alert(
+      "warn",
+      `Nick "${account.display_name}" het cho gui loi moi`,
+      `${text}. He thong se thu hoi nhung loi moi treo qua lau de lay lai cho, ` +
+        `roi tu gui tiep. Khong so nao bi bo.`,
+      { accountId: account.id }
+    );
+  }
+}
+
 async function buildMessageContent(text, mediaPaths) {
   const content = { msg: text || "" };
   if (mediaPaths.length) content.attachments = mediaPaths;
@@ -271,9 +299,32 @@ async function doFollowUp(api, target, campaign) {
   return "messaged";
 }
 
+/**
+ * Loi moi treo qua lau ma khach khong bam dong y: thu hoi de nhuong cho cho so
+ * khac. Zalo gioi han so loi moi dang cho cua moi nick, khong thu hoi thi het cho.
+ * Muc tieu van o trang thai 'invited' nen den han wait_days he thong van nhan thang.
+ */
+async function doRecall(api, target, campaign) {
+  try {
+    await api.undoFriendRequest(target.uid);
+  } catch (err) {
+    const kind = zalo.classifyError(err);
+    // Loi cua ca nick hoac cua duong truyen thi de vong lap chinh xu ly, con loi
+    // rieng cua so nay (vi du loi moi khong con ton tai) thi coi nhu da thu hoi.
+    if (["rate_limit", "list_full", "auth", "network"].includes(kind)) throw err;
+    logger.warn("engine", `Khong thu hoi duoc loi moi toi ${target.phone}: ${zalo.errorText(err)}`);
+  }
+
+  db.update("targets", target.id, { recalled_at: Date.now(), updated_at: Date.now() });
+  // Vua co cho trong nen cho nick gui loi moi lai ngay, khong doi het gio chan.
+  db.run("UPDATE accounts SET invite_block_until = 0 WHERE id = :id", { ":id": target.account_id });
+  logger.info("engine", `Da thu hoi loi moi toi ${target.phone} de nhuong cho cho so khac.`);
+  return "recalled";
+}
+
 /** Qua han cho ma khach khong chap nhan: thu hoi loi moi roi nhan thang. */
 async function doDirect(api, target, campaign) {
-  if (campaign.recall_before_direct) {
+  if (campaign.recall_before_direct && !target.recalled_at) {
     try {
       await api.undoFriendRequest(target.uid);
     } catch (err) {
@@ -340,6 +391,21 @@ function nextTask(campaign, accountId, opts) {
   if (opts && opts.onlyReply) return null;
   const waitMs = Math.round((campaign.wait_days || 0) * 24 * 60 * 60 * 1000);
   const acceptDelayMs = (campaign.accept_delay_min || 0) * 60 * 1000;
+  const recallMs = Math.round((campaign.recall_days || 0) * 24 * 60 * 60 * 1000);
+
+  // Thu hoi truoc tien vi moi loi moi thu hoi duoc la mot cho trong de gui so moi.
+  if (recallMs > 0) {
+    const stale = db.get(
+      `SELECT * FROM targets
+       WHERE campaign_id = :cid AND account_id = :aid AND state = 'invited'
+         AND uid IS NOT NULL AND recalled_at IS NULL
+         AND invited_at IS NOT NULL AND invited_at + :recall <= :now
+         AND next_attempt_at <= :now
+       ORDER BY invited_at ASC LIMIT 1`,
+      db.params({ cid: campaign.id, aid: accountId, recall: recallMs, now })
+    );
+    if (stale) return { kind: "recall", target: stale };
+  }
 
   const direct = db.get(
     `SELECT * FROM targets
@@ -362,10 +428,11 @@ function nextTask(campaign, accountId, opts) {
   if (followUp) return { kind: "followup", target: followUp };
 
   const invite = db.get(
-    `SELECT * FROM targets
-     WHERE campaign_id = :cid AND account_id = :aid AND state = 'pending'
-       AND next_attempt_at <= :now
-     ORDER BY id ASC LIMIT 1`,
+    `SELECT t.* FROM targets t JOIN accounts a ON a.id = t.account_id
+     WHERE t.campaign_id = :cid AND t.account_id = :aid AND t.state = 'pending'
+       AND t.next_attempt_at <= :now
+       AND COALESCE(a.invite_block_until, 0) <= :now
+     ORDER BY t.id ASC LIMIT 1`,
     db.params({ cid: campaign.id, aid: accountId, now })
   );
   if (invite) return { kind: "invite", target: invite };
@@ -395,6 +462,7 @@ async function runAccountStep(campaign, account, opts) {
   try {
     let result;
     if (task.kind === "invite") result = await doInvite(api, target, campaign);
+    else if (task.kind === "recall") result = await doRecall(api, target, campaign);
     else if (task.kind === "reply") result = await doReply(api, target, campaign);
     else if (task.kind === "followup") result = await doFollowUp(api, target, campaign);
     else result = await doDirect(api, target, campaign);
@@ -411,6 +479,14 @@ async function runAccountStep(campaign, account, opts) {
     broadcast("campaign:progress", { campaignId: campaign.id, targetId: target.id, result });
     return true;
   } catch (err) {
+    // Danh sach loi moi cua nick da day. So dien thoai nay khong co loi gi, de
+    // nguyen trong hang doi va ngung gui loi moi cho toi khi thu hoi duoc cho.
+    if (task.kind === "invite" && zalo.classifyError(err) === "list_full") {
+      blockInvites(account, target, err);
+      broadcast("campaign:progress", { campaignId: campaign.id, targetId: target.id, result: "list_full" });
+      return true;
+    }
+
     const kind = failTarget(target, campaign, err);
     if (kind === "rate_limit") {
       coolDownAccount(account.id, zalo.errorText(err));
@@ -454,7 +530,7 @@ async function tick() {
         `SELECT DISTINCT a.* FROM accounts a
          JOIN targets t ON t.account_id = a.id
          WHERE t.campaign_id = :cid
-           AND t.state IN ('pending', 'invited', 'accepted')
+           AND t.state IN ('pending', 'invited', 'accepted', 'reply_due')
            AND a.enabled = 1 AND a.status = 'online'
          ORDER BY a.id`,
         db.params({ cid: campaign.id })
@@ -495,7 +571,8 @@ async function checkAcceptance() {
 
     const invited = db.all(
       `SELECT * FROM targets
-       WHERE state = 'invited' AND uid IS NOT NULL AND campaign_id IN (${ids.join(",")})
+       WHERE state = 'invited' AND uid IS NOT NULL AND recalled_at IS NULL
+         AND campaign_id IN (${ids.join(",")})
        ORDER BY COALESCE(updated_at, 0) ASC LIMIT ${ACCEPT_CHECK_BATCH}`
     );
 

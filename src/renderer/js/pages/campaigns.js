@@ -229,6 +229,12 @@
           <div class="hint">Tính từ lúc gửi lời mời.</div>
         </div>
         <div class="field">
+          <label>Thu hồi lời mời sau (ngày)</label>
+          <input class="input" type="number" step="0.5" min="0" id="recall_days" value="${c.recall_days}">
+          <div class="hint">Zalo giới hạn số lời mời đang chờ. Huỷ lời mời khách không đồng ý để
+            nhường chỗ cho số khác. Đặt 0 để tắt.</div>
+        </div>
+        <div class="field">
           <label>Chờ sau khi kết bạn (phút)</label>
           <input class="input" type="number" min="0" id="accept_delay_min" value="${c.accept_delay_min}">
           <div class="hint">Nhắn ngay lập tức dễ bị coi là tin rác.</div>
@@ -534,6 +540,7 @@
         followup_media: JSON.stringify(media.followup),
         direct_media: JSON.stringify(media.direct),
         wait_days: num("#wait_days"),
+        recall_days: num("#recall_days"),
         accept_delay_min: num("#accept_delay_min"),
         daily_quota: num("#daily_quota"),
         min_delay: num("#min_delay"),

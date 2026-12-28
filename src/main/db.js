@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS accounts (
   sent_today INTEGER DEFAULT 0,
   quota_date TEXT,
   cooldown_until INTEGER DEFAULT 0,
+  invite_block_until INTEGER DEFAULT 0,
   next_action_at INTEGER DEFAULT 0,
   error_count INTEGER DEFAULT 0,
   enabled INTEGER DEFAULT 1,
@@ -46,6 +47,7 @@ CREATE TABLE IF NOT EXISTS campaigns (
   direct_msg TEXT DEFAULT '',
   direct_media TEXT DEFAULT '[]',
   wait_days REAL DEFAULT 3,
+  recall_days REAL DEFAULT 2,
   accept_delay_min INTEGER DEFAULT 5,
   min_delay INTEGER DEFAULT 30,
   max_delay INTEGER DEFAULT 90,
@@ -79,6 +81,7 @@ CREATE TABLE IF NOT EXISTS targets (
   avatar TEXT,
   state TEXT DEFAULT 'pending',
   invited_at INTEGER,
+  recalled_at INTEGER,
   accepted_at INTEGER,
   messaged_at INTEGER,
   direct_sent_at INTEGER,
@@ -192,9 +195,44 @@ function ensureColumn(table, column, ddl) {
   if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
 }
 
+/**
+ * Ma 223 "Danh sach yeu cau ket ban da day" khong phai loi cua so dien thoai:
+ * no chi bao rang nick dang het cho. Nhung so bi danh dau that bai vi ly do do
+ * van dung, nen tra chung ve hang doi de gui lai khi co cho trong.
+ */
+function reviveListFullTargets() {
+  const done = db.get("SELECT value FROM settings WHERE key = 'list_full_targets_revived'");
+  if (done) return;
+
+  const n = db.get(
+    "SELECT COUNT(*) AS n FROM targets WHERE state = 'failed' AND last_error LIKE '%223%'"
+  );
+  const count = n ? Number(n.n) : 0;
+  if (count) {
+    db.run(
+      `UPDATE targets SET state = 'pending', attempts = 0, next_attempt_at = 0,
+         last_error = NULL, updated_at = :t
+       WHERE state = 'failed' AND last_error LIKE '%223%'`,
+      { ":t": Date.now() }
+    );
+  }
+  db.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('list_full_targets_revived', :v)", {
+    ":v": String(count),
+  });
+  if (count) {
+    // Chien dich da dung vi het viec nay lai co viec, dua ve tam dung de nguoi dung bam chay.
+    db.run("UPDATE campaigns SET status = 'paused' WHERE status = 'done'");
+  }
+  return count;
+}
+
 function migrate() {
   ensureColumn("campaigns", "reply_trigger", "reply_trigger INTEGER DEFAULT 1");
   ensureColumn("campaigns", "reply_trigger_kind", "reply_trigger_kind TEXT DEFAULT 'followup'");
+  ensureColumn("campaigns", "recall_days", "recall_days REAL DEFAULT 2");
+  ensureColumn("accounts", "invite_block_until", "invite_block_until INTEGER DEFAULT 0");
+  ensureColumn("targets", "recalled_at", "recalled_at INTEGER");
+  reviveListFullTargets();
 
   const done = db.get("SELECT value FROM settings WHERE key = 'campaign_accounts_backfilled'");
   if (done) return;

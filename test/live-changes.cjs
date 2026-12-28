@@ -261,6 +261,93 @@ app.whenReady().then(async () => {
   check("chien dich chay tiep ngay sau do", sent.invites.length > nInv216, true);
 
   say("");
+  say("=== 14. Thu hoi loi moi treo qua lau de nhuong cho ===");
+  db.run("UPDATE targets SET state = 'done'", {});
+  db.update("campaigns", cid, { status: "running", recall_days: 2, wait_days: 3, updated_at: Date.now() });
+  db.update("accounts", acc, { cooldown_until: 0, next_action_at: 0, invite_block_until: 0, status: "online" });
+  const DAY = 24 * 60 * 60 * 1000;
+  const mkInvited = (phone, ageDays) => db.insert("targets", {
+    campaign_id: cid, account_id: acc, phone, uid: "uid-" + phone, name: "KH " + phone,
+    state: "invited", invited_at: Date.now() - Math.round(ageDays * DAY),
+    attempts: 0, next_attempt_at: 0, created_at: Date.now(), updated_at: Date.now(),
+  });
+  const fresh = mkInvited("0911000001", 1);     // moi 1 ngay, chua den han
+  const stale = mkInvited("0911000002", 2.5);   // treo 2,5 ngay, phai thu hoi
+  const nRec = sent.recalls.length;
+  await step(1);
+  const staleRow = db.get("SELECT * FROM targets WHERE id = :id", { ":id": stale });
+  const freshRow = db.get("SELECT * FROM targets WHERE id = :id", { ":id": fresh });
+  check("thu hoi dung loi moi da qua han", sent.recalls.slice(nRec), ["uid-0911000002"]);
+  check("ghi lai moc da thu hoi", !!staleRow.recalled_at, true);
+  check("van o trang thai cho de den han nhan thang", staleRow.state, "invited");
+  check("loi moi con moi thi khong dung toi", !!freshRow.recalled_at, false);
+  await step(2);
+  check("khong thu hoi lai lan hai", sent.recalls.length, nRec + 1);
+
+  say("");
+  say("=== 15. Den han nhan thang thi khong thu hoi lai nua ===");
+  db.run("UPDATE targets SET invited_at = :t WHERE id = :id", { ":t": Date.now() - 4 * DAY, ":id": stale });
+  const nRec2 = sent.recalls.length;
+  const nMsg3 = sent.messages.length;
+  await step(1);
+  check("da nhan thang cho khach", sent.messages.length, nMsg3 + 1);
+  check("khong thu hoi them lan nua", sent.recalls.length, nRec2);
+  check("muc tieu chuyen sang da nhan thang",
+    db.get("SELECT state FROM targets WHERE id = :id", { ":id": stale }).state, "direct_sent");
+
+  say("");
+  say("=== 16. Zalo bao ma 223 danh sach loi moi da day ===");
+  db.run("UPDATE targets SET state = 'done'", {});
+  db.update("accounts", acc, { cooldown_until: 0, next_action_at: 0, invite_block_until: 0, sent_today: 0 });
+  addTargets(3, "0922");
+  scheduler.assignTargets(cid);
+  const victim = db.get("SELECT * FROM targets WHERE phone = '09221000000'", {});
+  const realInv = fakeApi.sendFriendRequest;
+  fakeApi.sendFriendRequest = async () => {
+    const e = new Error("Danh s\u00e1ch y\u00eau c\u1ea7u k\u1ebft b\u1ea1n \u0111\u00e3 \u0111\u1ea7y");
+    e.code = 223;
+    throw e;
+  };
+  const nInvA = sent.invites.length;
+  await step(1);
+  const vRow = db.get("SELECT * FROM targets WHERE id = :id", { ":id": victim.id });
+  const accRow = db.get("SELECT * FROM accounts WHERE id = :id", { ":id": acc });
+  check("phan loai dung la het cho", zalo.classifyError({ code: 223, message: "x" }), "list_full");
+  check("so dien thoai van nam trong hang doi", vRow.state, "pending");
+  check("khong ton luot thu lai cua so do", Number(vRow.attempts), 0);
+  check("nick bi chan gui loi moi", Number(accRow.invite_block_until) > Date.now(), true);
+  await step(3);
+  check("khong co gui loi moi nao nua khi dang bi chan", sent.invites.length, nInvA);
+
+  say("");
+  say("=== 17. Thu hoi duoc cho nao thi gui loi moi lai ngay ===");
+  fakeApi.sendFriendRequest = realInv;
+  mkInvited("0933000001", 2.5);
+  const nRec3 = sent.recalls.length;
+  const nInvB = sent.invites.length;
+  await step(1);
+  check("thu hoi mot loi moi qua han", sent.recalls.length, nRec3 + 1);
+  check("bo chan gui loi moi ngay sau do",
+    Number(db.get("SELECT invite_block_until FROM accounts WHERE id = :id", { ":id": acc }).invite_block_until), 0);
+  await step(1);
+  check("gui tiep loi moi cho so dang cho", sent.invites.length > nInvB, true);
+
+  say("");
+  say("=== 18. Doc dung loi tieng Viet co dau ===");
+  const k = (code, message) => zalo.classifyError({ code, message });
+  check("223 danh sach day", k(223, "Danh s\u00e1ch y\u00eau c\u1ea7u k\u1ebft b\u1ea1n \u0111\u00e3 \u0111\u1ea7y"), "list_full");
+  check("212 khong tim thay", k(212, "Kh\u00f4ng t\u00ecm th\u1ea5y"), "not_found");
+  check("216 user khong hop le", k(216, "User kh\u00f4ng h\u1ee3p l\u1ec7"), "not_found");
+  check("251 khong the nhan ket ban", k(251, "Kh\u00f4ng th\u1ec3 nh\u1eadn k\u1ebft b\u1ea1n"), "privacy");
+  check("126 khong the nhan tin nhan", k(126, "Kh\u00f4ng th\u1ec3 nh\u1eadn tin nh\u1eafn t\u1eeb b\u1ea1n."), "privacy");
+  check("khach chan nguoi la",
+    k(null, "B\u1ea1n ch\u01b0a th\u1ec3 g\u1eedi tin nh\u1eafn \u0111\u1ebfn ng\u01b0\u1eddi n\u00e0y v\u00ec ng\u01b0\u1eddi n\u00e0y ch\u1eb7n"), "privacy");
+  check("tai khoan khach bi khoa",
+    k(null, "Ng\u01b0\u1eddi d\u00f9ng n\u00e0y \u0111\u00e3 b\u1ecb ch\u1eb7n do vi ph\u1ea1m ch\u00ednh s\u00e1ch c\u1ee7a Zalo"), "privacy");
+  check("tra so qua nhieu lan la bi gioi han",
+    k(null, "T\u00ecm s\u1ed1 \u0111i\u1ec7n tho\u1ea1i qu\u00e1 nhi\u1ec1u l\u1ea7n trong 1 ng\u00e0y c\u00f3 th\u1ec3 b\u1ecb xem l\u00e0 spam"), "rate_limit");
+
+  say("");
   say(failed ? `KET LUAN: HONG ${failed} muc.` : "KET LUAN: moi thay doi deu duoc nhan ngay, khong can khoi dong lai.");
   try { db.close(); } catch (_) {}
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) {}

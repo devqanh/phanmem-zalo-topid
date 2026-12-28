@@ -23,6 +23,7 @@ biên dịch sang WebAssembly.
 | 2 | `invited` | Gửi lời mời kết bạn kèm lời nhắn, giãn cách ngẫu nhiên giữa hai lần gửi. |
 | 3 | `accepted` | Khách bấm đồng ý. Phát hiện qua sự kiện thời gian thực, đồng thời có vòng kiểm tra định kỳ dự phòng. |
 | 4 | `messaged` | Gửi tin nhắn kèm ảnh hoặc video sau khoảng chờ đã đặt. |
+| 3b | `invited` | Quá số ngày ở **Thu hồi lời mời sau** mà khách chưa đồng ý: huỷ lời mời để nhường chỗ cho số khác. Số này vẫn chờ đến bước 4b. |
 | 4b | `direct_sent` | Quá số ngày chờ mà khách chưa đồng ý: thu hồi lời mời rồi nhắn thẳng. |
 | — | `failed` | Thử lại hết số lần cho phép vẫn lỗi, ghi cảnh báo để người dùng xử lý tay. |
 
@@ -111,6 +112,10 @@ cho nhiều chiến dịch vẫn chỉ gửi tối đa bằng hạn mức của 
 - **Khung giờ chạy.** Ngoài khung giờ đã đặt, bộ lập lịch đứng yên.
 - **Tự lùi khi lỗi.** Gửi lỗi thì chờ rồi thử lại, mỗi lần sau chờ gấp đôi lần trước. Riêng lỗi
   bị Zalo giới hạn thì cho cả nick nghỉ 45 phút và hiện cảnh báo.
+- **Hết chỗ gửi lời mời (mã 223).** Zalo giới hạn số lời mời đang chờ trả lời của mỗi nick.
+  Gặp mã này, hệ thống **không tính là lỗi của số điện thoại**: số đó ở nguyên trong hàng đợi,
+  riêng việc gửi lời mời của nick tạm ngưng 30 phút. Trong lúc đó nick vẫn thu hồi lời mời cũ,
+  nhắn tin và trả lời khách bình thường. Thu hồi được một chỗ là mở lại việc gửi ngay.
 - **Phân biệt lỗi của nick và lỗi của số.** Zalo trả về mã 216 *User không hợp lệ* khi số đó
   không có tài khoản Zalo, không phải khi nick bị hạn chế. Gặp mã này, hệ thống đánh dấu số
   đó là `no_zalo` (không thử lại nữa vì có thử cũng vậy), cho nick nghỉ đúng 1 phút rồi chạy tiếp.
